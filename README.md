@@ -6,6 +6,7 @@ A free board of US jobs in behavioral science, user research, survey and social 
 - `scripts/update.mjs`: reads the feeds and writes `site/jobs.json`
 - `site/feeds.mjs`: feed reading, sorting and duplicate handling
 - `site/industries.mjs`: industry tags
+- `site/rank.mjs`: orders jobs by the visitor's own activity, inside their browser
 - `site/index.html`: the website
 
 To refresh now, open **Actions**, choose **Update jobs**, then **Run workflow**. To add an employer to the daily check, add a line to `sources.json`. Sources added on the website are kept only in that visitor's browser.
