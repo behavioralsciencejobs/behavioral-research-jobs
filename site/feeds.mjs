@@ -1,7 +1,8 @@
 // Reads and sorts public job feeds. Used by the daily check and by the website.
 export const text = (html = "") => {
   const un = s => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").replace(/&[mn]dash;/g, "-").replace(/&amp;/g, "&");
-  return un(un(html).replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+  const raw = un(html), block = /<(p|li|br|div|h\d)\b/i.test(raw) ? raw.replace(/<\/(p|li|div|h\d|ul)>|<br\s*\/?>/gi, " | ") : raw.replace(/\n+/g, " | "); // "|" marks the end of a line or bullet
+  return un(block.replace(/<[^>]+>/g, " ")).replace(/(\|\s*)+/g, "| ").replace(/\s+/g, " ").trim();
 };
 
 export function category(title, body = "") {
@@ -119,12 +120,29 @@ export function boardFrom(link) {
   return null;
 }
 
+export const EXPERIENCE = ["User or UX research", "Market research or consumer insights", "Data science, analytics or statistics", "Machine learning or engineering", "People analytics or HR", "Behavioral or social science", "Research in general", "Managing people or projects", "Another field", "Not specified"];
+const EXP_RULES = [[0, /\bux\b|\buxr\b|user[- ](experience|research|centered)|usability|(product|design|human factors|mixed[- ]methods?) research|\bhci\b/], [1, /market(ing)? research|(consumer|customer|audience|market|shopper) (insights?|research)|brand (tracking|strategy)/], [2, /data scien|analytics|statistic|quantitative|data anal|analysis|experimentation|causal inference|a\/b test|econometric|\bsql\b|python|modeling|economi/], [3, /machine learning|\bml\b|\bai\b|software|engineer|programming|algorithm|java\b|deep learning/], [4, /people (analytics|science|research)|human resources|\bhr\b|talent|industrial[- ]organi/], [5, /behaviou?ral (scien|research|econ)|social scien|psycholog|cognitive/], [7, /manag(ing|ement|er)|leading|leadership|supervis|mentoring/]];
+// Each request for years of experience, with the kinds of experience named beside it: [{ n, t: [index in EXPERIENCE] }].
+export function experience(body) {
+  const by = new Map();
+  for (const m of body.matchAll(/(\d{1,2})\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*\+?\s*)?(?:years|yrs)\b/gi)) {
+    const n = +m[1], end = m.index + m[0].length, after = body.slice(end, end + 170).split(/\||;|\.\s|\bor (?:a )?(?:phd|ph\.d|master|bachelor)|\d{1,2}\s*\+?\s*(?:years|yrs)\b/i)[0].toLowerCase();
+    if (!n || n > 15 || !/experience|research|industry|relevant|related|working|work\b|role|post|in |manag|leading/i.test(after.slice(0, 80)) || /^\s*(of age|or older|old\b)/.test(after)) continue;
+    const before = body.slice(Math.max(0, m.index - 90), m.index).split(/\||;|\.\s/).pop().toLowerCase(), kinds = x => EXP_RULES.filter(([, r]) => r.test(x)).map(([i]) => i);
+    let t = kinds(after); if (!t.length && /experience/.test(before)) t = kinds(before);
+    if (!t.length || t.length === 1 && t[0] === 7) { if (/\bresearch/.test(after)) t = [6, ...t]; }
+    if (!t.length) t = [/experience\s*(in|with|as|within|at)\b|\bin (a|an|the)?\s*\w+/.test(after) && !/(related|relevant|similar|professional|industry|equivalent) (field|role|experience|work)/.test(after) ? 8 : 9];
+    const k = t.join(); if (!by.has(k) || by.get(k).n > n) by.set(k, { n, t });
+  }
+  return [...by.values()].sort((a, b) => b.n - a.n);
+}
+
 export function shape({ company, id, title, locations, body, posted, url, payText }) {
   const cat = category(title, body), location = usLocation(locations);
   if (!cat || !location || !/^https:\/\//.test(url || "")) return null;
   return {
     id: company + ":" + id, company, title: title.trim(), level: level(title), category: cat, sector: sector(company, body), role: role(title), ...lean(title, body), location, url,
-    remote: /remote/i.test(locations.join(" ")), pay: pay(payText || "") || pay(body), years: years(body),
+    remote: /remote/i.test(locations.join(" ")), pay: pay(payText || "") || pay(body), years: years(body), exp: experience(body),
     phd: /\bph\.? ?d\b|doctora/i.test(body),
     posted: posted ? new Date(posted).toISOString().slice(0, 10) : null,
     words: [...new Set(body.toLowerCase().match(/[a-z][a-z-]{3,}/g) || [])].join(" ")
