@@ -3,7 +3,7 @@
 <title>Behavioral Research Jobs</title>
 <meta name="description" content="US jobs in behavioral science, user research, survey research and experimentation, read daily from employers' own job feeds.">
 <style>
-.src{font:inherit;font-size:14px;min-height:0;padding:3px 0;border:0;background:none;color:var(--a);text-decoration:underline}.fs{margin-bottom:12px}#xps label{margin-bottom:12px;font-weight:400}.found td{padding:4px 0 16px 28px}.found ul{margin:0;padding-left:18px}.found li{margin:6px 0}
+.src{font:inherit;font-size:14px;min-height:0;padding:3px 0;border:0;background:none;color:var(--a);text-decoration:underline}.tags{display:flex;flex-wrap:wrap;gap:6px}button.tag{font-size:13px;min-height:30px;padding:3px 10px;font-weight:500;border:0;background:var(--soft)}.tag:hover{text-decoration:underline}aside .ind{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;align-items:center;font-weight:400;margin-bottom:6px}aside .ind select{margin:0;padding:6px 8px}.fs{margin-bottom:12px}#xps label{margin-bottom:12px;font-weight:400}.found td{padding:4px 0 16px 28px}.found ul{margin:0;padding-left:18px}.found li{margin:6px 0}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#10141a);--ink:light-dark(#14181f,#f1f3f6);--mute:light-dark(#555d69,#aab2be);--line:light-dark(#d9dde3,#323a46);--soft:light-dark(#f4f5f7,#191f28);--a:light-dark(#0b57d0,#8ab4ff);--head:#123c36}
 *{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--a)}.in{max-width:1160px;margin:auto;padding:0 16px}
@@ -32,6 +32,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;padding:9px 0}#filt>summa
 <details class="fs" open><summary>Role in job title</summary><div id="roles"></div></details>
 <details class="fs" open><summary>Field it leans toward</summary><div id="leans"></div></details>
 <details class="fs" open><summary>Level in job title</summary><div id="levels"></div></details>
+<details class="fs"><summary>Industry</summary><p class="mute">Show keeps only the industries you pick. Hide removes a job if any of its industries is hidden.</p><div id="inds"></div></details>
 <details class="fs"><summary>Employer type</summary><div id="sectors"></div><p class="mute">Guessed from each posting.</p></details>
 <fieldset><legend>Show</legend><label class="c"><input type="checkbox" id="remote">Remote only</label><label class="c"><input type="checkbox" id="phd">Mentions a PhD</label></fieldset>
 <label>Pay range reaches at least<select id="pay"><option value="0">Any pay</option><option>50000</option><option>70000</option><option>90000</option><option>110000</option><option>130000</option><option>150000</option><option>200000</option></select></label>
@@ -51,9 +52,9 @@ summary{cursor:pointer;font-weight:600;min-height:44px;padding:9px 0}#filt>summa
 <p id="smsg" role="status"></p><div class="scroll"><table><thead><tr><th>Source</th><th>Status</th><th>Jobs read</th><th>Matches</th><th>Last read</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="srows"></tbody></table></div><button id="smore" hidden>Show more sources</button>
 <p class="mute">Jobs read is every opening on the board. Matches are the US roles in this site's types of work, before your filters and before duplicates are combined.</p></section></main>
 </div>
-<footer><div class="in"><p id="upd" class="mute"></p><p class="mute">Pay, years, experience, PhD and field details are picked out of each posting automatically and can be wrong. Check the posting before applying. Not affiliated with any employer listed.</p></div></footer>
+<footer><div class="in"><p id="upd" class="mute"></p><p class="mute">Pay, years, experience, PhD, field and industry details are picked out of each posting automatically and can be wrong. Check the posting before applying. Not affiliated with any employer listed.</p></div></footer>
 <script type="module">
-import{readBoard,dedupe,boardFrom,LEVELS,SECTORS,LEANS,ROLES,EXPERIENCE,EXPERIENCE_ORDER,LIVE}from"./feeds.mjs";
+import{readBoard,dedupe,boardFrom,LEVELS,SECTORS,LEANS,ROLES,EXPERIENCE,EXPERIENCE_ORDER,LIVE}from"./feeds.mjs";import{INDUSTRIES}from"./industries.mjs";
 const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const CATS=["Behavioral science","Decision science","User research","Survey and social research","Consumer insights","Experimentation"],IDS=["q","remote","phd","pay","years","days","nocos","nowords"];
@@ -64,17 +65,20 @@ F.lv??=[...(F.nosenior?LEVELS.slice(LEVELS.indexOf("Senior")):[]),...(F.nointern
 if(F.lv.includes("Entry level, junior or associate"))F.lv.push("Entry level or junior","Associate");
 const boxes=(names,pre,where,un)=>names.forEach((c,i)=>{const l=el("label",null,"c"),b=el("input");b.type="checkbox";b.id=pre+i;b.checked=!(un||[]).includes(c);l.append(b,c);$(where).append(l)});
 if(F.xp?.[2]!=null&&!F.xpSplit)F.xp[10]??=F.xp[2];
+F.ind??={};for(const[o,n]of[["Healthcare and life sciences"],["Finance and insurance"],["Education"],["Government and defense","Government contractor or agency"]])if(F.sc?.includes(o)){F.ind[o]="hide";F.sc=[...F.sc.filter(x=>x!==o),...(n?[n]:[])]}
+INDUSTRIES.forEach((x,i)=>{const l=el("label",null,"ind"),z=el("select");z.id="ind"+i;for(const[v,t]of[["","Any"],["show","Show"],["hide","Hide"]]){const o=el("option",t);o.value=v;z.append(o)}z.value=F.ind[x]||"";l.append(el("span",x),z);$("inds").append(l)});
 EXPERIENCE_ORDER.forEach(i=>{const x=EXPERIENCE[i],l=el("label",x),z=el("select");z.id="xp"+i;for(const[v,t]of[["","Any"],["0","Hide if asked for"],...[1,2,3,4,5,7,10].map(n=>[String(n),"Up to "+n+(n>1?" years":" year")])]){const o=el("option",t);o.value=v;z.append(o)}z.value=F.xp?.[i]??"";l.append(z);$("xps").append(l)});
 boxes(CATS,"cat","cats",F.off);boxes(LEVELS,"lev","levels",F.lv);boxes(SECTORS,"sec","sectors",F.sc);boxes(LEANS,"lean","leans",F.ln);boxes(ROLES,"role","roles",F.rl);
 for(const o of $("pay").options)if(+(o.value=o.value))o.textContent="$"+(+o.value).toLocaleString("en-US");
 const put=()=>IDS.forEach(i=>{const e=$(i);if(e.type==="checkbox")e.checked=!!F[i];else e.value=F[i]??(i==="pay"?"0":"")});put();
-const read=()=>{F={off:CATS.filter((c,i)=>!$("cat"+i).checked),lv:LEVELS.filter((c,i)=>!$("lev"+i).checked),sc:SECTORS.filter((c,i)=>!$("sec"+i).checked),ln:LEANS.filter((c,i)=>!$("lean"+i).checked),rl:ROLES.filter((c,i)=>!$("role"+i).checked),xpSplit:1,xp:Object.fromEntries(EXPERIENCE.map((x,i)=>[i,$("xp"+i).value]).filter(x=>x[1]!==""))};IDS.forEach(i=>F[i]=$(i).type==="checkbox"?$(i).checked:$(i).value);save("filters",F);cap=40;needWords();draw()};
+const read=()=>{F={off:CATS.filter((c,i)=>!$("cat"+i).checked),lv:LEVELS.filter((c,i)=>!$("lev"+i).checked),sc:SECTORS.filter((c,i)=>!$("sec"+i).checked),ln:LEANS.filter((c,i)=>!$("lean"+i).checked),rl:ROLES.filter((c,i)=>!$("role"+i).checked),ind:Object.fromEntries(INDUSTRIES.map((x,i)=>[x,$("ind"+i).value]).filter(x=>x[1])),xpSplit:1,xp:Object.fromEntries(EXPERIENCE.map((x,i)=>[i,$("xp"+i).value]).filter(x=>x[1]!==""))};IDS.forEach(i=>F[i]=$(i).type==="checkbox"?$(i).checked:$(i).value);save("filters",F);cap=40;needWords();draw()};
 const split=s=>(s||"").toLowerCase().split(",").map(x=>x.trim()).filter(Boolean),isNew=j=>since&&Date.parse(j.firstSeen)>since,st=j=>(j.ids||[j.id]).map(i=>S[i]).find(Boolean);
 const key=s=>s.kind+":"+s.slug;
 // Every enabled source feeds one list, and duplicates are combined last.
 function build(){const on=[...daily,...mine].filter(s=>!off.has(key(s))),all=on.flatMap(s=>live.get(key(s))?.jobs||(s.mine?s.jobs||[]:raw.filter(j=>j.source===key(s))));jobs=dedupe(all);combined=all.length-jobs.length;draw()}
+const ind=j=>{const l=j.industry||["Industry not identified"],m=F.ind||{};return!l.some(x=>m[x]==="hide")&&(!Object.values(m).includes("show")||l.some(x=>m[x]==="show"))};
 const pass=j=>{const t=(j.title+" "+j.company+" "+j.location).toLowerCase();
- return!F.off?.includes(j.category)&&!F.lv?.includes(j.level)&&!F.sc?.includes(j.sector)&&!F.ln?.includes(j.lean)&&!F.rl?.includes(j.role)&&(j.exp||[]).every(x=>x.t.some(i=>F.xp?.[i]==null||x.n<=+F.xp[i]))&&(F.q||"").toLowerCase().split(/\s+/).every(w=>t.includes(w))&&(!F.remote||j.remote)&&(!F.phd||j.phd)
+ return!F.off?.includes(j.category)&&!F.lv?.includes(j.level)&&!F.sc?.includes(j.sector)&&!F.ln?.includes(j.lean)&&!F.rl?.includes(j.role)&&ind(j)&&(j.exp||[]).every(x=>x.t.some(i=>F.xp?.[i]==null||x.n<=+F.xp[i]))&&(F.q||"").toLowerCase().split(/\s+/).every(w=>t.includes(w))&&(!F.remote||j.remote)&&(!F.phd||j.phd)
  &&(!+F.pay||!j.pay||j.pay[1]>=+F.pay)&&(!F.years||!j.years.length||j.years[0]<=+F.years)&&(!F.days||!j.posted||Date.now()-Date.parse(j.posted)<=(+F.days+1)*864e5)
  &&!split(F.nocos).some(c=>j.company.toLowerCase().includes(c))&&!split(F.nowords).some(w=>(" "+(j.words||words[j.id]||"")+" ").includes(" "+w+" ")||t.includes(w))};
 const T={open:["Open",j=>!st(j)&&pass(j)],new:["New since last visit",j=>!st(j)&&isNew(j)&&pass(j)],saved:["Saved",j=>st(j)?.s==="saved"],applied:["Applied",j=>st(j)?.s==="applied"],hidden:["Hidden",j=>st(j)?.s==="hidden"]};
@@ -89,6 +93,7 @@ function draw(){const A=all(),L=A.filter((T[tab]||T.open)[1]).sort((a,b)=>(a.cat
  $("count").textContent=L.length?`${L.length} ${L.length===1?"job":"jobs"}, newest first, with experimentation roles last.`+(combined&&tab==="open"?` ${combined} duplicate ${combined===1?"listing":"listings"} combined.`:""):!loaded?"Loading jobs…":jobs.length?(tab==="open"?"No jobs match these filters. Try loosening one.":tab==="new"?"Nothing new since your last visit.":"Nothing here yet."):"No jobs from the sources you have turned on.";
  $("list").replaceChildren(...L.slice(0,cap).map(j=>{const a=el("article"),h=el("h2"),c=st(j)?.s;h.append(link(j.url,j.title));if(isNew(j))h.append(el("span","New","new"));
   a.append(h,el("p",j.company+" · "+j.location),el("p",j.pay?money(j.pay):"Pay not listed","pay"),el("p",[j.category,j.level!=="No level in title"&&j.level,j.sector&&j.sector!=="Other companies"&&j.sector,j.posted&&"Posted "+new Date(j.posted+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}),j.phd&&"Mentions a PhD",j.stale&&"Feed unavailable at last check",j.gone&&"Not in the current list, so it may have closed"].filter(Boolean).join(" · "),"mute"));
+  if(j.industry?.length&&j.industry[0]!=="Industry not identified"){const p=el("p",null,"tags");j.industry.forEach(x=>{const b=el("button",x,"tag");b.title="Show only "+x;b.onclick=()=>{$("ind"+INDUSTRIES.indexOf(x)).value="show";read()};p.append(b)});a.append(p)}
   const from=j.sources||(j.source?[j.source]:[]);if(from.length){const p=el("p","Source: ","mute");from.forEach((k,i)=>{const s=[...mine,...daily].find(s=>key(s)===k),kind=k.split(":")[0],n=(s?.company||j.company)+(kind==="amazon"?" careers site":" job board on "+kind[0].toUpperCase()+kind.slice(1));if(i)p.append(", ");if(!s)return p.append(n);const b=el("button",n,"src");b.title="See this source";b.onclick=()=>{$("sfilt").value="";$("sq").value=s.company;shown.add(k);tab="sources";scap=60;draw();$("tabs").scrollIntoView()};p.append(b)});a.append(p)}
   if(j.exp?.length)a.append(el("p","Experience asked: "+j.exp.map(x=>x.n+"+ "+(x.n>1?"years":"year")+" ("+x.t.map(i=>EXPERIENCE[i].toLowerCase().replace("ux","UX").replace("hr","HR")).join(", ")+")").join("; "),"mute"));
   if(j.lean)a.append(el("p",{Economics:"Leans economics",Psychology:"Leans psychology",Both:"Leans both economics and psychology",Neither:"Leans neither economics nor psychology"}[j.lean]+(j.why?.length?": mentions "+j.why.join(", "):""),"mute"));
@@ -122,7 +127,7 @@ async function check(L){const q=L.filter(s=>!busy.has(key(s))),total=q.length;le
 $("checkall").onclick=()=>check(listed().slice(0,scap).filter(s=>can(s)&&!off.has(key(s))));$("sfilt").onchange=$("sq").oninput=()=>{scap=60;rows()};$("smore").onclick=()=>{scap+=100;rows()};
 $("add").onsubmit=e=>{e.preventDefault();const b=boardFrom($("slink").value);if(!b)return void($("smsg").textContent="That isn't a Greenhouse, Ashby or Lever job board link.");if([...mine,...daily].some(s=>key(s).toLowerCase()===key(b).toLowerCase()))return void($("smsg").textContent="That job board is already on the list.");
  if(!LIVE.includes(b.kind))return void($("smsg").textContent="That type of board can only be read by the daily check.");const s={...b,company:$("sname").value.trim(),mine:true,jobs:[]};mine.unshift(s);keep();e.target.reset();check([s])};
-$("more").onclick=()=>{cap+=40;draw()};$("filt").addEventListener("input",read);$("clear").onclick=()=>{F={};put();document.querySelectorAll("#xps select").forEach(z=>z.value="");document.querySelectorAll("#cats input,#levels input,#sectors input,#leans input,#roles input").forEach(b=>b.checked=true);read()};
+$("more").onclick=()=>{cap+=40;draw()};$("filt").addEventListener("input",read);$("clear").onclick=()=>{F={};put();document.querySelectorAll("#xps select,#inds select").forEach(z=>z.value="");document.querySelectorAll("#cats input,#levels input,#sectors input,#leans input,#roles input").forEach(b=>b.checked=true);read()};
 if(innerWidth<=800)$("filt").open=false;draw();
 fetch("jobs.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{raw=d.jobs;daily=d.sources;loaded=true;
  if(d.updated){$("upd").textContent="Last daily check "+new Date(d.updated).toLocaleString([], {dateStyle:"medium",timeStyle:"short"});save("lastVisit",Date.now())}

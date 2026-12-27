@@ -1,3 +1,4 @@
+import { industries } from "./industries.mjs";
 // Reads and sorts public job feeds. Used by the daily check and by the website.
 export const text = (html = "") => {
   const un = s => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").replace(/&[mn]dash;/g, "-").replace(/&amp;/g, "&");
@@ -49,17 +50,14 @@ const LEVEL_RULES = [["Intern", /\bintern(ship)?\b/], ["Director or above", /\b(
 // Read from the job title only. Years of experience are a separate field.
 export const level = title => LEVEL_RULES.find(([, r]) => r.test(title.toLowerCase()))?.[0] || "No level in title";
 
-export const SECTORS = ["Healthcare and life sciences", "Consulting, agency or staffing", "Finance and insurance", "Education", "Government and defense", "Nonprofit", "Other companies"];
-// A rough guess from the employer's name and the wording of the posting.
+export const SECTORS = ["Consulting, agency or staffing", "Government contractor or agency", "Nonprofit", "Other companies"];
+// What kind of organization it is, guessed from its name and the wording of the posting. Industry is separate.
 export function sector(company, body = "") {
   const c = company.toLowerCase(), b = body.toLowerCase(), n = r => (b.match(r) || []).length;
-  if (/health|medic|clinic|hospital|pharma|therap|bio(?!graph)|genom|oncolog|surgical|dental/.test(c) || n(/\b(patients?|clinical|clinicians?|healthcare|health care|pharmaceutical|biotech\w*|therapeutics?|payers?)\b/g) >= 5) return SECTORS[0];
-  if (/consult|agency|staffing|recruit|advisory/.test(c) || /\b(consulting firm|consultancy|staffing (firm|agency)|(advertising|marketing|media|creative|research) agency|our client is|on behalf of our client|client engagements)\b/.test(b)) return SECTORS[1];
-  if (/universit|college|school|academy/.test(c) || n(/\b(students?|classrooms?|k-12|faculty|higher education|school districts?)\b/g) >= 5) return SECTORS[3];
-  if (/defen[cs]e|federal|department of|county|city of/.test(c) || n(/\b(warfighters?|department of defense|\bdod\b|national security|intelligence community|security clearance|federal agenc(y|ies))\b/g) >= 3) return SECTORS[4];
-  if (/\b(nonprofit|non-profit|not-for-profit|501\(c\))/.test(b) || /foundation\b/.test(c)) return SECTORS[5];
-  if (/bank|capital|trading|insurance|financ|securities|invest/.test(c) || n(/\b(banking|insurance|hedge fund|trading|lending|wealth management|fintech|underwriting|credit cards?)\b/g) >= 4) return SECTORS[2];
-  return SECTORS[6];
+  if (/consult|agency|staffing|recruit(?!er)|advisory/.test(c) || /\b(consulting firm|consultancy|staffing (firm|agency)|(advertising|marketing|media|creative|research) agency|our client is|on behalf of our client|client engagements)\b/.test(b)) return SECTORS[0];
+  if (/defen[cs]e|federal|department of|county|city of/.test(c) || n(/\b(warfighters?|department of defense|\bdod\b|national security|intelligence community|security clearance|federal agenc(y|ies))\b/g) >= 3) return SECTORS[1];
+  if (/foundation\b/.test(c) || /\b(we are|we're|is|as) an? (\S+ ){0,4}(nonprofit|non-profit|not-for-profit|501\(c\))/.test(b)) return SECTORS[2];
+  return SECTORS[3];
 }
 
 export const ROLES = ["Researcher", "Research scientist", "Data scientist", "Applied or machine learning scientist", "Behavioral, decision or other scientist", "Economist", "Analyst", "Strategist or consultant", "Manager or director", "Other"];
@@ -99,7 +97,7 @@ export function dedupe(jobs) {
     if (!o.sources.includes(j.source)) o.sources.push(j.source);
     if (!o.links.some(l => urlKey(l.url) === urlKey(j.url))) o.links.push({ url: j.url, location: j.location });
     o.location = [...new Set([...o.location.split("; "), ...j.location.split("; ")])].join("; ");
-    o.remote ||= j.remote; o.phd ||= j.phd; o.stale &&= j.stale;
+    o.industry = [...new Set([...(o.industry || []), ...(j.industry || [])])].filter((x, i, l) => l.length === 1 || x !== "Industry not identified"); o.remote ||= j.remote; o.phd ||= j.phd; o.stale &&= j.stale;
     if (j.pay) o.pay = o.pay ? [Math.min(o.pay[0], j.pay[0]), Math.max(o.pay[1], j.pay[1])] : j.pay;
     if ((j.posted || "") > (o.posted || "")) o.posted = j.posted;
     if (j.firstSeen && (!o.firstSeen || j.firstSeen < o.firstSeen)) o.firstSeen = j.firstSeen;
@@ -145,7 +143,7 @@ export function shape({ company, id, title, locations, body, posted, url, payTex
   const cat = category(title, body), location = usLocation(locations);
   if (!cat || !location || !/^https:\/\//.test(url || "")) return null;
   return {
-    id: company + ":" + id, company, title: title.trim(), level: level(title), category: cat, sector: sector(company, body), role: role(title), ...lean(title, body), location, url,
+    id: company + ":" + id, company, title: title.trim(), level: level(title), category: cat, sector: sector(company, body), industry: industries(company, title, body), role: role(title), ...lean(title, body), location, url,
     remote: /remote/i.test(locations.join(" ")), pay: pay(payText || "") || pay(body), years: years(body), exp: experience(body),
     phd: /\bph\.? ?d\b|doctora/i.test(body),
     posted: posted ? new Date(posted).toISOString().slice(0, 10) : null,
