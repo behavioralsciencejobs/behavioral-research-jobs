@@ -18,7 +18,7 @@ export function category(title, body = "") {
   if (/survey|demograph|social scien|computational social|societal impact|people (scien|research|analytics)|human[- ](behavior|computer|ai)/.test(t) && !/engineer|recruit|land survey/.test(t)) return "Survey and social research";
   if (/(consumer|customer|market|audience) (insights?|research)|insights research/.test(t)) return "Consumer insights";
   if (/research scientist/.test(t) && /human behaviou?r|behaviou?ral scien|social scien|psycholog/.test(b)) return "Survey and social research";
-  if (/(data|applied|research) scientist|causal/.test(t) && /causal inference|quasi-experiment/.test(b) && /experiment/.test(b)) return "Experimentation";
+  if (/(data|applied|research) scientist|causal/.test(t) && !/engineer/.test(t) && /causal inference|quasi-experiment/.test(b) && /experiment/.test(b)) return "Experimentation";
   return null;
 }
 
@@ -45,6 +45,20 @@ export function years(body) {
   for (const m of body.matchAll(/(\d{1,2})\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*\+?\s*)?(?:years|yrs)\b(?=(.{0,70}))/gi))
     if (+m[1] <= 20 && /experience|research|industry|relevant|related|working|work\b|role|post|in /i.test(m[2])) s.add(+m[1]);
   return [...s].sort((a, b) => a - b);
+}
+
+// One entry per company and title, with the locations combined.
+export function merge(jobs) {
+  const by = new Map();
+  for (const j of [...jobs].sort((a, b) => a.id.localeCompare(b.id))) {
+    const k = j.company + "|" + j.title.toLowerCase(), o = by.get(k);
+    if (!o) { by.set(k, { ...j }); continue; }
+    o.location = [...new Set([...o.location.split("; "), ...j.location.split("; ")])].join("; ");
+    o.remote ||= j.remote;
+    if (j.pay) o.pay = o.pay ? [Math.min(o.pay[0], j.pay[0]), Math.max(o.pay[1], j.pay[1])] : j.pay;
+    if ((j.posted || "") > (o.posted || "")) o.posted = j.posted;
+  }
+  return [...by.values()];
 }
 
 const SENIOR = /\b(senior|sr\.?|staff|principal|lead|director|head|manager|vp|vice president)\b/i;
@@ -92,7 +106,7 @@ async function main() {
     for (let q; (q = queue.shift());) {
       const [kind, company, slug] = q;
       try {
-        const raw = await readers[kind](company, slug), hit = raw.map(shape).filter(Boolean);
+        const raw = await readers[kind](company, slug), hit = merge(raw.map(shape).filter(Boolean));
         jobs.push(...hit); sources.push({ company, ok: true, read: raw.length, matched: hit.length, lastOk: now });
       } catch (e) {
         const lastOk = old.sources.find(s => s.company === company)?.lastOk || null;
