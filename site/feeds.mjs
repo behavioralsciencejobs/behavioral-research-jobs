@@ -6,11 +6,12 @@ export const text = (html = "") => {
 
 export function category(title, body = "") {
   const t = title.toLowerCase(), b = body.toLowerCase();
-  if (/technician|nurse|recruiter|sales|account (executive|manager)|physician|therapist|professor|postdoc/.test(t)) return null;
+  if (/technician|nurse|recruiter|sourcer|teacher|developer|\btrad(er|ing)\b|expression of interest|sales|account (executive|manager)|physician|therapist|professor|postdoc/.test(t)) return null;
   if (/behaviou?ral (scien|research|insight|econom|design)|behaviou?r scien/.test(t)) return "Behavioral science";
-  if (/decision scien/.test(t)) return "Decision science";
+  if (/decision scien/.test(t) && !/engineer/.test(t)) return "Decision science";
+  if (/\bquant\w* research/.test(t) && !/user|ux|market|consumer|survey/.test(t) && !/user research|ux research|usability|mixed[- ]methods|survey (design|research|method)/.test(b)) return null;
   if (/\b(user|ux|design|experience|product|player|mixed[- ]methods|quant\w*) research(er)?\b|\buxr\b/.test(t) && !/engineer|recruit/.test(t)) return "User research";
-  if (/survey (scien|method|research|statistic|analy|design|manager|program|operations|director|lead)|(research|scientist|statistic|methodolog)\w*\b.*\bsurvey|demograph|social scien|computational social|societal impact|people (scien|research|analytics)|human[- ](behavior|computer|ai)/.test(t) && !/engineer|recruit|land survey/.test(t)) return "Survey and social research";
+  if (/survey (scien|method|research|statistic|design)|(research|scientist|statistic|methodolog)\w*\b.*\bsurvey|demograph|social scien|computational social|societal impact|people (scien|research|analytics)|human[- ](behavior|computer|ai)/.test(t) && !/engineer|recruit|land survey/.test(t)) return "Survey and social research";
   if (/(consumer|customer|market|audience) (insights?|research)|insights research/.test(t)) return "Consumer insights";
   if (/research scientist/.test(t) && /human behaviou?r|behaviou?ral scien|social scien|psycholog/.test(b)) return "Survey and social research";
   if (/(data|applied|research) scientist|causal/.test(t) && !/engineer/.test(t) && /causal inference|quasi-experiment/.test(b) && /experiment/.test(b)) return "Experimentation";
@@ -38,7 +39,7 @@ export function pay(body) {
 export function years(body) {
   const s = new Set();
   for (const m of body.matchAll(/(\d{1,2})\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*\+?\s*)?(?:years|yrs)\b(?=(.{0,70}))/gi))
-    if (+m[1] <= 20 && /experience|research|industry|relevant|related|working|work\b|role|post|in /i.test(m[2])) s.add(+m[1]);
+    if (+m[1] <= 15 && /experience|research|industry|relevant|related|working|work\b|role|post|in /i.test(m[2])) s.add(+m[1]);
   return [...s].sort((a, b) => a - b);
 }
 
