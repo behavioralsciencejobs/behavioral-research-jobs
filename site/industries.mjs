@@ -4,7 +4,7 @@ const A = "Advertising and marketing", AI = "AI", B = "Business software and clo
 
 // Employers whose postings often don't say what they do. Names are lowercase, without punctuation.
 const KNOWN = {
-  "airbnb": [Z, S], "airwallex": [F], "alphasense": [B, F, AI], "amazon": [S], "anduril industries": [D, H], "anthropic": [AI], "arc institute": [M], "asana": [B], "affirm": [F], "astranis": [X, H], "axon": [D, H], "betterment": [F], "braze": [A, B], "calendly": [B], "calm": [W], "chime": [F], "citizen": [U], "claylabs": [A, B, AI], "coalition": [F, Y], "codepath": [E], "coder": [B], "coinbase": [F], "coupang": [S], "crusoe": [AI, C, B],
+  "agentio": [A], "air": [B], "american institutes for research": [E], "maincode": [AI], "nice": [B], "odysseyml": [AI], "airbnb": [Z, S], "airwallex": [F], "alphasense": [B, F, AI], "amazon": [S], "anduril industries": [D, H], "anthropic": [AI], "arc institute": [M], "asana": [B], "affirm": [F], "astranis": [X, H], "axon": [D, H], "betterment": [F], "braze": [A, B], "calendly": [B], "calm": [W], "chime": [F], "citizen": [U], "claylabs": [A, B, AI], "coalition": [F, Y], "codepath": [E], "coder": [B], "coinbase": [F], "coupang": [S], "crusoe": [AI, C, B],
   "demandbase": [A, B], "discord": [U, G], "doordash": [V, O, S], "dropbox": [B], "duolingo": [E], "epic games": [G], "extend": [F, S], "faire": [S], "fanduel": [K, G], "fictiv": [H], "figma": [B], "fireworks": [AI, B], "formlabs": [H], "glean": [B, AI], "gofundme": [U, F], "gremlin": [B], "gusto": [R, F, B], "harvey": [L, AI], "hasbro": [P, G], "hellofresh": [O], "hims and hers": [M, S], "ibotta": [A, S], "inmarket": [A], "instacart": [O, V, S], "justworks": [R, B], "klaviyo": [A, B], "legora": [L, AI], "life360": [U], "liveramp": [A, B], "lyft": [V],
   "matchgroup": [U], "mediaalpha": [A, F], "mercury": [F], "moloco": [A, AI], "mozilla": [B], "mudflap": [V, F], "netease games": [G], "netlify": [B], "newton research": [A, AI], "nextdoor": [U], "northbeam": [A], "notion": [B, AI], "octopus energy": [C], "ondo finance": [F], "onx": [K], "openai": [AI], "openart": [AI, T], "patreon": [T, U], "peloton": [W, P], "phantom": [F], "pinterest": [U, A], "plaid": [F, B], "playstation global": [G], "qualtrics": [B], "quora": [U], "ramp": [F, B], "reddit": [U, A], "render": [B], "rent the runway": [S], "riot games": [G], "robinhood": [F], "roblox": [G, U], "roku": [T, H], "scopely": [G], "self financial": [F],
   "sharkninja": [P, H], "snorkel ai": [AI], "snowflake": [B], "sofi": [F], "squarespace": [B], "stackadapt": [A], "strava": [K, W, U], "stripe": [F, B], "stubhub": [Z, S], "taskrabbit": [S, Q], "textnow": [B], "allen institute for artificial intelligence": [AI], "new york times": [T], "nuclear company": [C], "pokémon company international": [G, T], "trade desk": [A], "thumbtack": [S, Q], "true anomaly": [X, D], "tubi": [T], "twitch": [T, G], "uber freight": [V], "udio": [T, AI], "upstart": [F, AI], "upwork": [R, S], "vast": [X], "veeva": [B, M], "voleon": [F], "watershed": [C, B], "waymo": [V, AI], "wayve": [V, AI], "zeta global": [A, B], "ziprecruiter": [R], "zoox": [V, H]
@@ -37,10 +37,13 @@ const RULES = [
   [V, /freight|logistics|mobility|motors|transport/, /ride[- ]?shar|autonomous (vehicles?|driving)|self-driving|robotaxi|freight|last[- ]mile|logistics (company|platform|industry|network)|delivery (platform|network|drivers)|supply chain|trucking|fulfillment (centers?|network)/g],
   [Z, /travel|hotel|tour|tickets?|hospitality|air(lines|ways)/, /travel (company|platform|industry|and)|\btravelers\b|hotels?|hospitality|live events|ticketing|vacation/g]
 ];
+// Divisions of very large employers, read from the job title.
+const DIVISIONS = { "amazon": [[A, /\bads?\b|advertis|sponsored/], [B, /\baws\b|cloud/], [T, /prime video|theatrical|film|twitch|music/], [H, /devices|alexa|fauna|robotics/], [X, /\bleo\b|kuiper|prime air/], [V, /supply chain|delivery|\baft\b|scot|fulfillment|inbound/], [O, /grocery|fresh|whole foods/]] };
 const nameKey = c => c.toLowerCase().replace(/[.,'’]/g, "").replace(/^the /, "").replace(/ (inc|llc|ltd|corp|corporation|co)$/, "").trim();
 
 export function industries(company, title = "", body = "") {
   const c = nameKey(company), t = (title + ". " + body).toLowerCase(), known = KNOWN[c] || [], out = new Map(known.map(k => [k, 99]));
+  for (const [tag, r] of DIVISIONS[c] || []) if (r.test(title.toLowerCase())) out.set(tag, 98);
   for (const [tag, name, words] of RULES) {
     if (out.has(tag)) continue;
     const hits = t.match(words) || [], kinds = new Set(hits).size;
