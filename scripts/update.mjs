@@ -1,31 +1,36 @@
-// Reads every board in companies.json and writes site/jobs.json. No dependencies.
+// Reads every board in sources.json and writes site/jobs.json and site/words.json. No dependencies.
 import { readFile, writeFile } from "node:fs/promises";
 import { readBoard, dedupe } from "../site/feeds.mjs";
 
-const OUT = new URL("../site/jobs.json", import.meta.url);
+const at = p => new URL("../" + p, import.meta.url), json = (p, d) => readFile(at(p), "utf8").then(JSON.parse).catch(() => d);
 const KEEP_DAYS = 3; // how long to keep a source's last known jobs if its feed fails
+const POOL = { greenhouse: 3, ashby: 3, lever: 1, amazon: 1 }; // boards read at once, per provider
 
-const list = JSON.parse(await readFile(new URL("../companies.json", import.meta.url)));
-const old = await readFile(OUT, "utf8").then(JSON.parse).catch(() => ({ jobs: [], sources: [] }));
-const now = new Date().toISOString(), seen = new Map(old.jobs.map(j => [j.id, j.firstSeen]));
-const queue = Object.entries(list).flatMap(([kind, m]) => Object.entries(m).map(([company, slug]) => ({ kind, company, slug })));
-const jobs = [], sources = [];
-await Promise.all(Array.from({ length: 6 }, async () => {
-  for (let b; (b = queue.shift());) {
-    try {
-      const r = await readBoard(b);
-      jobs.push(...r.jobs); sources.push({ ...b, ok: true, read: r.read, matched: r.jobs.length, lastOk: now });
-    } catch (e) {
-      const lastOk = old.sources.find(s => s.company === b.company)?.lastOk || null;
-      const kept = lastOk && Date.now() - Date.parse(lastOk) < KEEP_DAYS * 864e5 ? old.jobs.filter(j => j.source === b.kind + ":" + b.slug).map(j => ({ ...j, stale: true })) : [];
-      jobs.push(...kept); sources.push({ ...b, ok: false, error: String(e.message).slice(0, 80), matched: kept.length, lastOk });
+const list = JSON.parse(await readFile(at("sources.json"), "utf8")), old = await json("site/jobs.json", { jobs: [], sources: [] }), oldWords = await json("site/words.json", {});
+const now = new Date().toISOString(), seen = new Map(old.jobs.map(j => [j.id, j.firstSeen])), before = new Map(old.sources.map(s => [s.kind + ":" + s.slug, s]));
+const bySource = Map.groupBy(old.jobs, j => j.source), jobs = [], sources = [];
+await Promise.all(Object.entries(POOL).flatMap(([kind, n]) => {
+  const queue = list.filter(s => s[0] === kind);
+  return Array.from({ length: n }, async () => {
+    for (let q; (q = queue.shift());) {
+      const b = { kind, slug: q[1], company: q[2] }, key = kind + ":" + b.slug;
+      try {
+        const r = await readBoard(b);
+        jobs.push(...r.jobs); sources.push({ ...b, ok: true, read: r.read, matched: r.jobs.length, lastOk: now });
+      } catch (e) {
+        const lastOk = before.get(key)?.lastOk || null, kept = lastOk && Date.now() - Date.parse(lastOk) < KEEP_DAYS * 864e5 ? (bySource.get(key) || []).map(j => ({ ...j, stale: true, words: oldWords[j.id] || "" })) : [];
+        jobs.push(...kept); sources.push({ ...b, ok: false, error: String(e.message).slice(0, 80), matched: kept.length, lastOk });
+      }
+      await new Promise(r => setTimeout(r, kind === "lever" ? 1000 : 300)); // Lever asks for one request a second
     }
-  }
+  });
 }));
-sources.sort((a, b) => a.company.localeCompare(b.company));
-for (const s of sources) console.log(s.ok ? "ok  " : "FAIL", s.company, s.ok ? `${s.matched} of ${s.read}` : s.error);
+sources.sort((a, b) => a.company.localeCompare(b.company) || (a.slug < b.slug ? -1 : 1));
+for (const k in POOL) { const l = sources.filter(s => s.kind === k); console.log(k, l.length, "boards,", l.filter(s => !s.ok).length, "failed,", l.reduce((n, s) => n + (s.read || 0), 0), "jobs read,", l.reduce((n, s) => n + s.matched, 0), "matched"); }
 if (!sources.some(s => s.ok)) throw Error("No feed could be read; keeping the previous list.");
-for (const j of jobs) j.firstSeen = seen.get(j.id) || now;
+const words = {};
+for (const j of jobs) { j.firstSeen = seen.get(j.id) || now; words[j.id] = j.words; delete j.words; }
 jobs.sort((a, b) => a.id < b.id ? -1 : 1);
-await writeFile(OUT, JSON.stringify({ updated: now, sources, jobs }));
+await writeFile(at("site/jobs.json"), JSON.stringify({ updated: now, sources, jobs }));
+await writeFile(at("site/words.json"), JSON.stringify(words));
 console.log(jobs.length, "listings,", dedupe(jobs).length, "after combining duplicates");

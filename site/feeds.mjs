@@ -6,10 +6,11 @@ export const text = (html = "") => {
 
 export function category(title, body = "") {
   const t = title.toLowerCase(), b = body.toLowerCase();
+  if (/technician|nurse|recruiter|sales|account (executive|manager)|physician|therapist|professor|postdoc/.test(t)) return null;
   if (/behaviou?ral (scien|research|insight|econom|design)|behaviou?r scien/.test(t)) return "Behavioral science";
   if (/decision scien/.test(t)) return "Decision science";
   if (/\b(user|ux|design|experience|product|player|mixed[- ]methods|quant\w*) research(er)?\b|\buxr\b/.test(t) && !/engineer|recruit/.test(t)) return "User research";
-  if (/survey|demograph|social scien|computational social|societal impact|people (scien|research|analytics)|human[- ](behavior|computer|ai)/.test(t) && !/engineer|recruit|land survey/.test(t)) return "Survey and social research";
+  if (/survey (scien|method|research|statistic|analy|design|manager|program|operations|director|lead)|(research|scientist|statistic|methodolog)\w*\b.*\bsurvey|demograph|social scien|computational social|societal impact|people (scien|research|analytics)|human[- ](behavior|computer|ai)/.test(t) && !/engineer|recruit|land survey/.test(t)) return "Survey and social research";
   if (/(consumer|customer|market|audience) (insights?|research)|insights research/.test(t)) return "Consumer insights";
   if (/research scientist/.test(t) && /human behaviou?r|behaviou?ral scien|social scien|psycholog/.test(b)) return "Survey and social research";
   if (/(data|applied|research) scientist|causal/.test(t) && !/engineer/.test(t) && /causal inference|quasi-experiment/.test(b) && /experiment/.test(b)) return "Experimentation";
@@ -41,12 +42,22 @@ export function years(body) {
   return [...s].sort((a, b) => a - b);
 }
 
-export const LEVELS = ["Intern", "Entry level, junior or associate", "No level in title", "Senior", "Lead", "Staff", "Principal", "Manager", "Director or above"];
+export const LEVELS = ["Intern", "Entry level or junior", "Associate", "No level in title", "Senior", "Lead", "Staff", "Principal", "Manager", "Director or above"];
+const LEVEL_RULES = [["Intern", /\bintern(ship)?\b/], ["Director or above", /\b(director|head|vp|vice president|chief)\b/], ["Manager", /\b(manager|mgr)\b/], ["Principal", /\b(principal|distinguished)\b/], ["Staff", /\bstaff\b/], ["Lead", /\blead\b/], ["Senior", /\b(senior|sr)\b/], ["Associate", /\bassociate\b/], ["Entry level or junior", /new grad|early career|entry[- ]level|\b(junior|jr)\b|university grad/]];
 // Read from the job title only. Years of experience are a separate field.
-export function level(title) {
-  const t = title.toLowerCase(), is = r => r.test(t);
-  return LEVELS[is(/\bintern(ship)?\b/) ? 0 : is(/\b(director|head|vp|vice president|chief)\b/) ? 8 : is(/\b(manager|mgr)\b/) ? 7 : is(/\b(principal|distinguished)\b/) ? 6
-    : is(/\bstaff\b/) ? 5 : is(/\blead\b/) ? 4 : is(/\b(senior|sr)\b/) ? 3 : is(/new grad|early career|entry[- ]level|\b(junior|jr|associate)\b|university grad/) ? 1 : 2];
+export const level = title => LEVEL_RULES.find(([, r]) => r.test(title.toLowerCase()))?.[0] || "No level in title";
+
+export const SECTORS = ["Healthcare and life sciences", "Consulting, agency or staffing", "Finance and insurance", "Education", "Government and defense", "Nonprofit", "Other companies"];
+// A rough guess from the employer's name and the wording of the posting.
+export function sector(company, body = "") {
+  const c = company.toLowerCase(), b = body.toLowerCase(), n = r => (b.match(r) || []).length;
+  if (/health|medic|clinic|hospital|pharma|therap|bio(?!graph)|genom|oncolog|surgical|dental/.test(c) || n(/\b(patients?|clinical|clinicians?|healthcare|health care|pharmaceutical|biotech\w*|therapeutics?|payers?)\b/g) >= 5) return SECTORS[0];
+  if (/consult|agency|staffing|recruit|advisory/.test(c) || /\b(consulting firm|consultancy|staffing (firm|agency)|(advertising|marketing|media|creative|research) agency|our client is|on behalf of our client|client engagements)\b/.test(b)) return SECTORS[1];
+  if (/universit|college|school|academy/.test(c) || n(/\b(students?|classrooms?|k-12|faculty|higher education|school districts?)\b/g) >= 5) return SECTORS[3];
+  if (/defen[cs]e|federal|department of|county|city of/.test(c) || n(/\b(warfighters?|department of defense|\bdod\b|national security|intelligence community|security clearance|federal agenc(y|ies))\b/g) >= 3) return SECTORS[4];
+  if (/\b(nonprofit|non-profit|not-for-profit|501\(c\))/.test(b) || /foundation\b/.test(c)) return SECTORS[5];
+  if (/bank|capital|trading|insurance|financ|securities|invest/.test(c) || n(/\b(banking|insurance|hedge fund|trading|lending|wealth management|fintech|underwriting|credit cards?)\b/g) >= 4) return SECTORS[2];
+  return SECTORS[6];
 }
 
 const plain = s => s.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9+]+/g, " ").trim();
@@ -90,7 +101,7 @@ export function shape({ company, id, title, locations, body, posted, url, payTex
   const cat = category(title, body), location = usLocation(locations);
   if (!cat || !location || !/^https:\/\//.test(url || "")) return null;
   return {
-    id: company + ":" + id, company, title: title.trim(), level: level(title), category: cat, location, url,
+    id: company + ":" + id, company, title: title.trim(), level: level(title), category: cat, sector: sector(company, body), location, url,
     remote: /remote/i.test(locations.join(" ")), pay: pay(payText || "") || pay(body), years: years(body),
     phd: /\bph\.? ?d\b|doctora/i.test(body),
     posted: posted ? new Date(posted).toISOString().slice(0, 10) : null,
@@ -102,26 +113,52 @@ async function get(url) {
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(url, { signal: AbortSignal.timeout(45000) });
-      if (!r.ok) throw Object.assign(Error(r.status === 404 ? "Job board not found" : "The job board returned error " + r.status), { stop: r.status < 500 && r.status !== 429 });
+      if (!r.ok) throw Object.assign(Error(r.status === 404 ? "Job board not found" : "The job board returned error " + r.status), { stop: r.status < 500 && r.status !== 429, wait: r.status === 429 ? Math.min(+r.headers.get("retry-after") || 20 * (i + 1), 90) * 1000 : 0 });
       return await r.json();
-    } catch (e) { if (e.stop || i >= 2) throw e; await new Promise(r => setTimeout(r, 2000 * (i + 1))); }
+    } catch (e) { if (e.stop || i >= (e.wait ? 4 : 2)) throw e; await new Promise(r => setTimeout(r, e.wait || 2500 * (i + 1))); }
   }
 }
 
+// Only titles that could match are read in full, to keep requests low.
+export const maybe = t => /scien|research|insight|behavio|survey|demograph|causal|people analytics|\bux/i.test(t);
+const SEARCHES = ["behavioral science", "user researcher", "UX researcher", "research scientist", "consumer insights", "survey research", "causal inference"];
+
+// Each reader returns how many jobs the board lists, how many look US-based, and the possible matches in full.
 export const readers = {
-  greenhouse: async (company, slug, g = get) => (await g(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?content=true`)).jobs.map(j => ({
-    company, id: j.id, title: j.title, locations: [j.location?.name], body: text(j.content), posted: j.first_published || j.updated_at, url: j.absolute_url })),
-  ashby: async (company, slug, g = get) => (await g(`https://api.ashbyhq.com/posting-api/job-board/${slug}?includeCompensation=true`)).jobs.filter(j => j.isListed !== false).map(j => ({
-    company, id: j.id, title: j.title, locations: [j.location, j.address?.postalAddress?.addressCountry === "United States" ? "United States" : null, ...(j.secondaryLocations || []).map(l => l.location), ].filter(Boolean),
-    body: text(j.descriptionPlain || j.descriptionHtml), posted: j.publishedAt, url: j.jobUrl, payText: j.compensation?.compensationTierSummary || "" })),
-  lever: async (company, slug, g = get) => (await g(`https://api.lever.co/v0/postings/${slug}?mode=json`)).map(j => ({
-    company, id: j.id, title: j.text, locations: j.categories?.allLocations?.length ? j.categories.allLocations : [j.categories?.location],
-    body: text([j.descriptionPlain, ...(j.lists || []).map(l => l.text + " " + l.content), j.additionalPlain].join(" ")), posted: j.createdAt, url: j.hostedUrl,
-    payText: j.salaryRange?.currency === "USD" && /year/.test(j.salaryRange.interval || "") ? `$${j.salaryRange.min} - $${j.salaryRange.max}` : "" }))
+  greenhouse: async ({ company, slug }, g = get) => {
+    const base = `https://boards-api.greenhouse.io/v1/boards/${slug}/jobs`, list = (await g(base)).jobs || [];
+    const pick = list.filter(j => maybe(j.title) && usLocation([j.location?.name]));
+    let full = [];
+    if (pick.length > 8) { const ids = new Set(pick.map(j => j.id)); full = (await g(base + "?content=true")).jobs.filter(j => ids.has(j.id)); }
+    else for (const j of pick) full.push(await g(`${base}/${j.id}`));
+    return { name: list[0]?.company_name, read: list.length, us: list.filter(j => usLocation([j.location?.name])).length, items: full.map(j => ({
+      company, id: j.id, title: j.title, locations: [j.location?.name], body: text(j.content), posted: j.first_published || j.updated_at, url: j.absolute_url })) };
+  },
+  ashby: async ({ company, slug }, g = get) => {
+    const list = ((await g(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(decodeURIComponent(slug))}?includeCompensation=true`)).jobs || []).filter(j => j.isListed !== false);
+    const loc = j => [j.location, j.address?.postalAddress?.addressCountry === "United States" ? "United States" : null, ...(j.secondaryLocations || []).map(l => l.location)].filter(Boolean);
+    return { read: list.length, us: list.filter(j => usLocation(loc(j))).length, items: list.filter(j => maybe(j.title)).map(j => ({
+      company, id: j.id, title: j.title, locations: loc(j), body: text(j.descriptionPlain || j.descriptionHtml), posted: j.publishedAt, url: j.jobUrl, payText: j.compensation?.compensationTierSummary || "" })) };
+  },
+  lever: async ({ company, slug }, g = get) => {
+    const list = await g(`https://api.lever.co/v0/postings/${slug}?mode=json`), loc = j => [...(j.categories?.allLocations?.length ? j.categories.allLocations : [j.categories?.location]), j.country === "US" ? "United States" : null].filter(Boolean);
+    return { read: list.length, us: list.filter(j => usLocation(loc(j))).length, items: list.filter(j => maybe(j.text)).map(j => ({
+      company, id: j.id, title: j.text, locations: loc(j), body: text([j.descriptionPlain, ...(j.lists || []).map(l => l.text + " " + l.content), j.additionalPlain].join(" ")), posted: j.createdAt, url: j.hostedUrl,
+      payText: j.salaryRange?.currency === "USD" && /year/.test(j.salaryRange.interval || "") ? `$${j.salaryRange.min} - $${j.salaryRange.max}` : "" })) };
+  },
+  amazon: async ({ company }, g = get) => {
+    const by = new Map(), page = q => g(`https://www.amazon.jobs/en/search.json?base_query=${encodeURIComponent(q)}&normalized_country_code%5B%5D=USA&result_limit=100&sort=recent`);
+    const total = (await page("")).hits || 0;
+    for (const q of SEARCHES) for (const j of (await page(q)).jobs || []) if (maybe(j.title)) by.set(j.id_icims, j);
+    return { read: total, us: total, items: [...by.values()].map(j => ({ company, id: j.id_icims, title: j.title, locations: [j.normalized_location, "United States"].filter(Boolean),
+      body: text([j.description, j.basic_qualifications, j.preferred_qualifications].join(" ")), posted: Date.parse(j.posted_date) || null, url: "https://www.amazon.jobs" + j.job_path })) };
+  }
 };
+// Boards a visitor's browser can read directly. The others are read only by the daily check.
+export const LIVE = ["greenhouse", "ashby", "lever"];
 
 // Reads one board. Returns how many jobs it lists and the ones that match.
-export async function readBoard({ kind, slug, company }) {
-  const raw = await readers[kind](company, slug), source = kind + ":" + slug;
-  return { read: raw.length, jobs: raw.map(shape).filter(Boolean).map(j => ({ ...j, source })) };
+export async function readBoard(src) {
+  const r = await readers[src.kind](src), source = src.kind + ":" + src.slug;
+  return { name: r.name, read: r.read, us: r.us, jobs: r.items.map(shape).filter(Boolean).map(j => ({ ...j, source })) };
 }

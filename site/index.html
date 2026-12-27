@@ -3,6 +3,7 @@
 <title>Behavioral Research Jobs</title>
 <meta name="description" content="US jobs in behavioral science, user research, survey research and experimentation, read daily from employers' own job feeds.">
 <style>
+.fs{margin-bottom:12px}.found td{padding:4px 0 16px 28px}.found ul{margin:0;padding-left:18px}.found li{margin:6px 0}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#10141a);--ink:light-dark(#14181f,#f1f3f6);--mute:light-dark(#555d69,#aab2be);--line:light-dark(#d9dde3,#323a46);--soft:light-dark(#f4f5f7,#191f28);--a:light-dark(#0b57d0,#8ab4ff);--head:#123c36}
 *{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--a)}.in{max-width:1160px;margin:auto;padding:0 16px}
@@ -19,7 +20,7 @@ article{border-top:1px solid var(--line);padding:18px 0}h2{font-size:19px;line-h
 summary{cursor:pointer;font-weight:600;min-height:44px;padding:9px 0}#filt>summary{display:none}footer{background:var(--soft);padding:24px 0;margin-top:24px}
 @media(max-width:800px){.wrap{grid-template-columns:1fr;gap:8px}#filt>summary{display:block}}
 #srcs{margin-top:20px}#add{display:grid;grid-template-columns:1fr 1.6fr auto;gap:12px;align-items:end;margin:14px 0 6px}#add label{font-weight:600;font-size:15px}#add input{width:100%;font-weight:400;margin-top:4px}
-.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:middle}td:nth-child(3),td:nth-child(4){font-variant-numeric:tabular-nums}td button{min-height:36px;padding:4px 12px;font-size:14px;margin-right:6px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:middle}td:nth-child(3),td:nth-child(4){font-variant-numeric:tabular-nums}.found{display:table-row}td button{min-height:36px;padding:4px 12px;font-size:14px;margin-right:6px}
 .ok{color:light-dark(#0b6b50,#6fd6b3);font-weight:600}.bad{color:light-dark(#b3261e,#ff8a80);font-weight:600}.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 @media(max-width:700px){#add{grid-template-columns:1fr}thead{display:none}tr{display:grid;grid-template-columns:1fr 1fr;padding:12px 0;border-bottom:1px solid var(--line)}td{border:0;padding:2px 0}td:first-child,td:nth-child(2),td:last-child{grid-column:1/-1}td:nth-child(3)::before{content:"Read: "}td:nth-child(4)::before{content:"Matches: "}td:nth-child(5)::before{content:"Last read: "}td:nth-child(5){grid-column:1/-1}}
 </style></head><body>
@@ -29,6 +30,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;padding:9px 0}#filt>summa
 <label>Search<input id="q" type="search" placeholder="Title, company or city"></label>
 <fieldset><legend>Type of work</legend><div id="cats"></div></fieldset>
 <fieldset><legend>Level in job title</legend><div id="levels"></div></fieldset>
+<details class="fs"><summary>Employer type</summary><div id="sectors"></div><p class="mute">Guessed from each posting.</p></details>
 <fieldset><legend>Show</legend><label class="c"><input type="checkbox" id="remote">Remote only</label><label class="c"><input type="checkbox" id="phd">Mentions a PhD</label></fieldset>
 <label>Pay range reaches at least<select id="pay"><option value="0">Any pay</option><option>50000</option><option>70000</option><option>90000</option><option>110000</option><option>130000</option><option>150000</option><option>200000</option></select></label>
 <label>Years of experience mentioned, up to<select id="years"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>7</option><option>10</option></select></label>
@@ -39,35 +41,37 @@ summary{cursor:pointer;font-weight:600;min-height:44px;padding:9px 0}#filt>summa
 <p class="mute">Filters, saved jobs and sources you add stay in this browser. They aren't sent anywhere.</p>
 </aside></details>
 <main><div class="tabs" id="tabs"></div><p class="mute" id="count" role="status">Loading jobs…</p><div id="list"></div><button id="more" hidden>Show more</button>
-<section id="srcs" hidden><h2>Sources</h2><p class="mute">Each one is an employer's own job board. Untick a source to leave it out. Your choices and any sources you add are kept in this browser only.</p>
+<section id="srcs" hidden><h2>Sources</h2><p class="mute">Each one is an employer's own job board. Untick a source to leave it out, or choose a number under Matches to see the jobs found there. Your choices and any sources you add are kept in this browser only.</p>
 <form id="add"><label>Employer name<input id="sname" required maxlength="60"></label><label>Job board link<input id="slink" required placeholder="https://jobs.ashbyhq.com/example"></label><button>Add source</button></form>
 <p class="mute">Works with Greenhouse, Ashby and Lever boards. To find the link, open any job at that employer and look for one of those names in the address.</p>
-<div class="act"><button id="checkall">Check all now</button><label class="c">Show <select id="sfilt"><option value="">all sources</option><option value="ok">succeeded</option><option value="bad">failed</option><option value="mine">added by me</option></select></label></div>
-<p id="smsg" role="status"></p><div class="scroll"><table><thead><tr><th>Source</th><th>Status</th><th>Jobs read</th><th>Matches</th><th>Last read</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="srows"></tbody></table></div>
+<div class="act"><input id="sq" type="search" aria-label="Find a source" placeholder="Find a source"><label class="c">Show <select id="sfilt"><option value="hits">with matches</option><option value="">all sources</option><option value="ok">succeeded</option><option value="bad">failed</option><option value="off">turned off</option><option value="mine">added by me</option></select></label><button id="checkall">Check these now</button></div>
+<p id="smsg" role="status"></p><div class="scroll"><table><thead><tr><th>Source</th><th>Status</th><th>Jobs read</th><th>Matches</th><th>Last read</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="srows"></tbody></table></div><button id="smore" hidden>Show more sources</button>
 <p class="mute">Jobs read is every opening on the board. Matches are the US roles in this site's types of work, before your filters and before duplicates are combined.</p></section></main>
 </div>
 <footer><div class="in"><p id="upd" class="mute"></p><p class="mute">Pay, years and PhD details are picked out of each posting automatically and can be wrong. Check the posting before applying. Not affiliated with any employer listed.</p></div></footer>
 <script type="module">
-import{readBoard,dedupe,boardFrom,LEVELS}from"./feeds.mjs";
+import{readBoard,dedupe,boardFrom,LEVELS,SECTORS,LIVE}from"./feeds.mjs";
 const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const CATS=["Behavioral science","Decision science","User research","Survey and social research","Consumer insights","Experimentation"],IDS=["q","remote","phd","pay","years","days","nocos","nowords"];
+let words={},gotWords=null;const needWords=()=>{if(split(F.nowords).length&&!gotWords)gotWords=fetch("words.json").then(r=>r.json()).then(d=>{words=d;draw()}).catch(()=>{gotWords=null})};
 let F=load("filters",{}),S=load("status",{}),off=new Set(load("sourcesOff",[])),mine=load("mySources",[]),daily=[],raw=[],live=new Map(),jobs=[],combined=0,loaded=false,tab="open",cap=40;
 const since=load("lastVisit",0),busy=new Set();
-F.lv??=[...(F.nosenior?[3,4,5,6,7,8]:[]),...(F.nointern?[0]:[])].map(i=>LEVELS[i]);
+F.lv??=[...(F.nosenior?LEVELS.slice(LEVELS.indexOf("Senior")):[]),...(F.nointern?["Intern"]:[])];
+if(F.lv.includes("Entry level, junior or associate"))F.lv.push("Entry level or junior","Associate");
 const boxes=(names,pre,where,un)=>names.forEach((c,i)=>{const l=el("label",null,"c"),b=el("input");b.type="checkbox";b.id=pre+i;b.checked=!(un||[]).includes(c);l.append(b,c);$(where).append(l)});
-boxes(CATS,"cat","cats",F.off);boxes(LEVELS,"lev","levels",F.lv);
+boxes(CATS,"cat","cats",F.off);boxes(LEVELS,"lev","levels",F.lv);boxes(SECTORS,"sec","sectors",F.sc);
 for(const o of $("pay").options)if(+(o.value=o.value))o.textContent="$"+(+o.value).toLocaleString("en-US");
 const put=()=>IDS.forEach(i=>{const e=$(i);if(e.type==="checkbox")e.checked=!!F[i];else e.value=F[i]??(i==="pay"?"0":"")});put();
-const read=()=>{F={off:CATS.filter((c,i)=>!$("cat"+i).checked),lv:LEVELS.filter((c,i)=>!$("lev"+i).checked)};IDS.forEach(i=>F[i]=$(i).type==="checkbox"?$(i).checked:$(i).value);save("filters",F);cap=40;draw()};
+const read=()=>{F={off:CATS.filter((c,i)=>!$("cat"+i).checked),lv:LEVELS.filter((c,i)=>!$("lev"+i).checked),sc:SECTORS.filter((c,i)=>!$("sec"+i).checked)};IDS.forEach(i=>F[i]=$(i).type==="checkbox"?$(i).checked:$(i).value);save("filters",F);cap=40;needWords();draw()};
 const split=s=>(s||"").toLowerCase().split(",").map(x=>x.trim()).filter(Boolean),isNew=j=>since&&Date.parse(j.firstSeen)>since,st=j=>(j.ids||[j.id]).map(i=>S[i]).find(Boolean);
 const key=s=>s.kind+":"+s.slug;
 // Every enabled source feeds one list, and duplicates are combined last.
 function build(){const on=[...daily,...mine].filter(s=>!off.has(key(s))),all=on.flatMap(s=>live.get(key(s))?.jobs||(s.mine?s.jobs||[]:raw.filter(j=>j.source===key(s))));jobs=dedupe(all);combined=all.length-jobs.length;draw()}
 const pass=j=>{const t=(j.title+" "+j.company+" "+j.location).toLowerCase();
- return!F.off?.includes(j.category)&&!F.lv?.includes(j.level)&&(F.q||"").toLowerCase().split(/\s+/).every(w=>t.includes(w))&&(!F.remote||j.remote)&&(!F.phd||j.phd)
+ return!F.off?.includes(j.category)&&!F.lv?.includes(j.level)&&!F.sc?.includes(j.sector)&&(F.q||"").toLowerCase().split(/\s+/).every(w=>t.includes(w))&&(!F.remote||j.remote)&&(!F.phd||j.phd)
  &&(!+F.pay||!j.pay||j.pay[1]>=+F.pay)&&(!F.years||!j.years.length||j.years[0]<=+F.years)&&(!F.days||!j.posted||Date.now()-Date.parse(j.posted)<=(+F.days+1)*864e5)
- &&!split(F.nocos).some(c=>j.company.toLowerCase().includes(c))&&!split(F.nowords).some(w=>(" "+j.words+" ").includes(" "+w+" ")||t.includes(w))};
+ &&!split(F.nocos).some(c=>j.company.toLowerCase().includes(c))&&!split(F.nowords).some(w=>(" "+(j.words||words[j.id]||"")+" ").includes(" "+w+" ")||t.includes(w))};
 const T={open:["Open",j=>!st(j)&&pass(j)],new:["New since last visit",j=>!st(j)&&isNew(j)&&pass(j)],saved:["Saved",j=>st(j)?.s==="saved"],applied:["Applied",j=>st(j)?.s==="applied"],hidden:["Hidden",j=>st(j)?.s==="hidden"]};
 const money=p=>"$"+p[0].toLocaleString("en-US")+" to $"+p[1].toLocaleString("en-US");
 function all(){const ids=new Set(jobs.flatMap(j=>j.ids));return[...jobs,...Object.values(S).filter(x=>x.job&&!(x.job.ids||[x.job.id]).some(i=>ids.has(i))).map(x=>({...x.job,gone:true}))]}
@@ -75,21 +79,31 @@ function mark(j,s){for(const i of j.ids||[j.id])delete S[i];if(s){const{gone,...
 const link=(u,t)=>{const a=el("a",t);if(/^https:\/\//.test(u))a.href=u;a.target="_blank";a.rel="noopener";return a};
 const when=d=>d?new Date(d).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"Never";
 function draw(){const A=all(),L=A.filter((T[tab]||T.open)[1]).sort((a,b)=>(a.category==="Experimentation")-(b.category==="Experimentation")||(b.posted||"").localeCompare(a.posted||"")),src=tab==="sources",n=daily.length+mine.length;
- $("tabs").replaceChildren(...[...Object.entries(T).map(([k,[n,f]])=>[k,`${n} (${A.filter(f).length})`]),["sources",`Sources (${n})`]].map(([k,t])=>{const b=el("button",t);b.setAttribute("aria-pressed",k===tab);b.onclick=()=>{tab=k;cap=40;draw()};return b}));
+ $("tabs").replaceChildren(...[...Object.entries(T).map(([k,[n,f]])=>[k,`${n} (${A.filter(f).length})`]),["sources",`Sources (${n})`]].map(([k,t])=>{const b=el("button",t);b.setAttribute("aria-pressed",k===tab);b.onclick=()=>{tab=k;cap=40;scap=60;draw()};return b}));
  $("srcs").hidden=!src;$("list").hidden=$("count").hidden=src;if(src){$("more").hidden=true;return rows()}
  $("count").textContent=L.length?`${L.length} ${L.length===1?"job":"jobs"}, newest first, with experimentation roles last.`+(combined&&tab==="open"?` ${combined} duplicate ${combined===1?"listing":"listings"} combined.`:""):!loaded?"Loading jobs…":jobs.length?(tab==="open"?"No jobs match these filters. Try loosening one.":tab==="new"?"Nothing new since your last visit.":"Nothing here yet."):"No jobs from the sources you have turned on.";
  $("list").replaceChildren(...L.slice(0,cap).map(j=>{const a=el("article"),h=el("h2"),c=st(j)?.s;h.append(link(j.url,j.title));if(isNew(j))h.append(el("span","New","new"));
-  a.append(h,el("p",j.company+" · "+j.location),el("p",j.pay?money(j.pay):"Pay not listed","pay"),el("p",[j.category,j.level!==LEVELS[2]&&j.level,j.posted&&"Posted "+new Date(j.posted+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}),j.years.length&&"Years mentioned: "+j.years.join(", "),j.phd&&"Mentions a PhD",j.stale&&"Feed unavailable at last check",j.gone&&"Not in the current list, so it may have closed"].filter(Boolean).join(" · "),"mute"));
+  a.append(h,el("p",j.company+" · "+j.location),el("p",j.pay?money(j.pay):"Pay not listed","pay"),el("p",[j.category,j.level!=="No level in title"&&j.level,j.sector&&j.sector!=="Other companies"&&j.sector,j.posted&&"Posted "+new Date(j.posted+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}),j.years.length&&"Years mentioned: "+j.years.join(", "),j.phd&&"Mentions a PhD",j.stale&&"Feed unavailable at last check",j.gone&&"Not in the current list, so it may have closed"].filter(Boolean).join(" · "),"mute"));
   if(j.links?.length>1){const p=el("p","Also listed: ","mute");j.links.slice(1).forEach((l,i)=>p.append(i?", ":"",link(l.url,l.location||"another listing")));a.append(p)}
   const x=el("div",null,"act");for(const[s,n]of[["saved","Save"],["applied","Applied"],["hidden","Hide"]])if(s!==c){const b=el("button",n);b.onclick=()=>mark(j,s);x.append(b)}if(c){const b=el("button","Move back to Open");b.onclick=()=>mark(j,null);x.append(b)}a.append(x);return a}));
  $("more").hidden=L.length<=cap}
 const state=s=>live.get(key(s))||s;
-function rows(){const f=$("sfilt").value,L=[...mine,...daily],good=L.filter(s=>state(s).ok).length;
- if(!busy.size)$("smsg").textContent=`${good} succeeded, ${L.length-good} failed.`+(off.size?` ${L.filter(s=>off.has(key(s))).length} turned off.`:"");
- $("srows").replaceChildren(...L.filter(s=>!f||(f==="mine"?s.mine:f==="ok"?state(s).ok:!state(s).ok)).map(s=>{const r=el("tr"),k=key(s),v=state(s),l=el("label",null,"c"),b=el("input"),c=(x,y)=>{const d=el("td",x,y);r.append(d);return d};
+let scap=60;const shown=new Set();
+const found=s=>live.get(key(s))?.jobs||(s.mine?s.jobs||[]:raw.filter(j=>j.source===key(s)));
+const listed=()=>{const f=$("sfilt").value,q=$("sq").value.trim().toLowerCase();return[...mine,...daily].filter(s=>s.company.toLowerCase().includes(q)&&(!f||(f==="mine"?s.mine:f==="off"?off.has(key(s)):f==="hits"?s.mine||state(s).matched>0:f==="ok"?state(s).ok:!state(s).ok)))};
+function rows(){const A=[...mine,...daily],good=A.filter(s=>state(s).ok).length,L=listed(),n=x=>x.toLocaleString("en-US");
+ if(!busy.size)$("smsg").textContent=`${n(good)} succeeded, ${n(A.length-good)} failed. ${n(A.filter(s=>state(s).matched).length)} have matches.`+(off.size?` ${A.filter(s=>off.has(key(s))).length} turned off.`:"")+` Showing ${n(Math.min(scap,L.length))} of ${n(L.length)}.`;
+ $("smore").hidden=L.length<=scap;$("checkall").hidden=!L.slice(0,scap).some(can);
+ $("srows").replaceChildren(...L.slice(0,scap).flatMap(s=>{const r=el("tr"),k=key(s),v=state(s),l=el("label",null,"c"),b=el("input"),c=(x,y)=>{const d=el("td",x,y);r.append(d);return d};
   b.type="checkbox";b.checked=!off.has(k);b.onchange=()=>{b.checked?off.delete(k):off.add(k);save("sourcesOff",[...off]);build()};l.append(b,s.company+(s.mine?" (added by you)":""));c().append(l);
-  c(busy.has(k)?"Checking…":v.ok?(v.read?"Succeeded":"Succeeded, board is empty"):"Failed: "+(v.error||"not checked yet"),busy.has(k)?"":v.ok?"ok":"bad");c(v.ok?v.read.toLocaleString("en-US"):"–");c(v.ok?v.matched:v.matched?v.matched+" from last good check":"–");c(when(v.lastOk));
-  const x=c(),g=el("button","Check");g.disabled=busy.has(k);g.setAttribute("aria-label","Check "+s.company);g.onclick=()=>check([s]);x.append(g);if(s.mine){const d=el("button","Remove");d.setAttribute("aria-label","Remove "+s.company);d.onclick=()=>{mine=mine.filter(m=>m!==s);live.delete(k);off.delete(k);save("sourcesOff",[...off]);keep();build()};x.append(d)}return r}))}
+  c(busy.has(k)?"Checking…":v.ok?(v.read?"Succeeded":"Succeeded, board is empty"):"Failed: "+(v.error||"not checked yet"),busy.has(k)?"":v.ok?"ok":"bad");c(v.ok?n(v.read)+(s.kind==="amazon"&&v.read>=10000?"+":""):"–");
+  const m=c();if(v.matched){const g=el("button",(shown.has(k)?"Hide ":"See ")+v.matched);g.setAttribute("aria-expanded",shown.has(k));g.setAttribute("aria-label",`${shown.has(k)?"Hide":"See"} ${v.matched} matches from ${s.company}`);g.onclick=()=>{shown.has(k)?shown.delete(k):shown.add(k);rows()};m.append(g)}else m.textContent=v.ok?"0":"–";c(when(v.lastOk));
+  const x=c();if(can(s)){const g=el("button","Check");g.disabled=busy.has(k);g.setAttribute("aria-label","Check "+s.company);g.onclick=()=>check([s]);x.append(g)}else x.append(el("span","Daily only","mute"));
+  if(s.mine){const d=el("button","Remove");d.setAttribute("aria-label","Remove "+s.company);d.onclick=()=>{mine=mine.filter(m=>m!==s);live.delete(k);off.delete(k);save("sourcesOff",[...off]);keep();build()};x.append(d)}
+  if(!shown.has(k)||!v.matched)return[r];
+  const e=el("tr",null,"found"),d=el("td"),u=el("ul");d.colSpan=6;for(const j of[...found(s)].sort((a,b)=>(b.posted||"").localeCompare(a.posted||""))){const i=el("li"),o=jobs.find(z=>z.ids.includes(j.id)),w=o&&st(o)?.s;i.append(link(j.url,j.title),el("span"," · "+[j.location,j.pay?money(j.pay):"Pay not listed",j.category,w?{saved:"Saved",applied:"Applied",hidden:"Hidden"}[w]:o&&!pass(o)?"Hidden by your filters":"",o?.ids.length>1?"Combined with a duplicate":""].filter(Boolean).join(" · "),"mute"));u.append(i)}
+  d.append(u);e.append(d);return[r,e]}))}
+const can=s=>LIVE.includes(s.kind);
 const keep=()=>save("mySources",mine);
 async function check(L){const q=L.filter(s=>!busy.has(key(s))),total=q.length;let done=0;q.forEach(s=>busy.add(key(s)));$("checkall").disabled=true;if(tab==="sources")rows();
  await Promise.all([1,2,3].map(async()=>{for(let s;(s=q.shift());){const k=key(s),was=state(s),now=new Date().toISOString();let v;
@@ -97,12 +111,12 @@ async function check(L){const q=L.filter(s=>!busy.has(key(s))),total=q.length;le
   catch(e){const old=was.jobs||(s.mine?s.jobs||[]:raw.filter(j=>j.source===k));v={ok:false,error:e.name==="TypeError"?"couldn't connect":e.name==="TimeoutError"?"took too long":e.message,matched:old.length,lastOk:was.lastOk||null,jobs:old.map(j=>({...j,stale:true}))}}
   if(s.mine){Object.assign(s,v,{tried:now});live.delete(k);if(mine.includes(s)&&!keep())$("smsg").textContent="This browser's storage is full, so the last change wasn't kept."}else live.set(k,v);
   busy.delete(k);done++;if(busy.size)$("smsg").textContent=`Checked ${done} of ${total}…`;build()}}));$("checkall").disabled=busy.size>0;if(tab==="sources")rows()}
-$("checkall").onclick=()=>check([...mine,...daily].filter(s=>!off.has(key(s))));$("sfilt").onchange=rows;
+$("checkall").onclick=()=>check(listed().slice(0,scap).filter(s=>can(s)&&!off.has(key(s))));$("sfilt").onchange=$("sq").oninput=()=>{scap=60;rows()};$("smore").onclick=()=>{scap+=100;rows()};
 $("add").onsubmit=e=>{e.preventDefault();const b=boardFrom($("slink").value);if(!b)return void($("smsg").textContent="That isn't a Greenhouse, Ashby or Lever job board link.");if([...mine,...daily].some(s=>key(s).toLowerCase()===key(b).toLowerCase()))return void($("smsg").textContent="That job board is already on the list.");
- const s={...b,company:$("sname").value.trim(),mine:true,jobs:[]};mine.unshift(s);keep();e.target.reset();check([s])};
-$("more").onclick=()=>{cap+=40;draw()};$("filt").addEventListener("input",read);$("clear").onclick=()=>{F={};put();document.querySelectorAll("#cats input,#levels input").forEach(b=>b.checked=true);read()};
+ if(!LIVE.includes(b.kind))return void($("smsg").textContent="That type of board can only be read by the daily check.");const s={...b,company:$("sname").value.trim(),mine:true,jobs:[]};mine.unshift(s);keep();e.target.reset();check([s])};
+$("more").onclick=()=>{cap+=40;draw()};$("filt").addEventListener("input",read);$("clear").onclick=()=>{F={};put();document.querySelectorAll("#cats input,#levels input,#sectors input").forEach(b=>b.checked=true);read()};
 if(innerWidth<=800)$("filt").open=false;draw();
 fetch("jobs.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{raw=d.jobs;daily=d.sources;loaded=true;
  if(d.updated){$("upd").textContent="Last daily check "+new Date(d.updated).toLocaleString([], {dateStyle:"medium",timeStyle:"short"});save("lastVisit",Date.now())}
- build();const due=mine.filter(s=>!off.has(key(s))&&!(Date.now()-Date.parse(s.tried)<432e5));if(due.length)check(due)}).catch(()=>{$("count").textContent="The job list couldn't be loaded. Refresh to try again."});
+ needWords();build();const due=mine.filter(s=>!off.has(key(s))&&!(Date.now()-Date.parse(s.tried)<432e5));if(due.length)check(due)}).catch(()=>{$("count").textContent="The job list couldn't be loaded. Refresh to try again."});
 </script></body></html>
