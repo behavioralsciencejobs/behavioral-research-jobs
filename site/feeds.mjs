@@ -9,7 +9,7 @@ export function category(title, body = "") {
   if (/technician|nurse|recruiter|sourcer|teacher|developer|\btrad(er|ing)\b|expression of interest|sales|account (executive|manager)|physician|therapist|professor|postdoc/.test(t)) return null;
   if (/behaviou?ral (scien|research|insight|econom|design)|behaviou?r scien/.test(t)) return "Behavioral science";
   if (/decision scien/.test(t) && !/engineer/.test(t)) return "Decision science";
-  if (/\bquant\w* research/.test(t) && !/user|ux|market|consumer|survey/.test(t) && !/user research|ux research|usability|mixed[- ]methods|survey (design|research|method)/.test(b)) return null;
+  if (/\bquant\w* research/.test(t) && (/market making|options|securities/.test(t) || !/user|ux|market|consumer|survey/.test(t) && !/user research|ux research|usability|mixed[- ]methods|survey (design|research|method)/.test(b))) return null;
   if (/\b(user|ux|design|experience|product|player|mixed[- ]methods|quant\w*) research(er)?\b|\buxr\b/.test(t) && !/engineer|recruit/.test(t)) return "User research";
   if (/survey (scien|method|research|statistic|design)|(research|scientist|statistic|methodolog)\w*\b.*\bsurvey|demograph|social scien|computational social|societal impact|people (scien|research|analytics)|human[- ](behavior|computer|ai)/.test(t) && !/engineer|recruit|land survey/.test(t)) return "Survey and social research";
   if (/(consumer|customer|market|audience) (insights?|research)|insights research/.test(t)) return "Consumer insights";
@@ -61,10 +61,16 @@ export function sector(company, body = "") {
   return SECTORS[6];
 }
 
+export const ROLES = ["Researcher", "Research scientist", "Data scientist", "Applied or machine learning scientist", "Behavioral, decision or other scientist", "Economist", "Analyst", "Strategist or consultant", "Manager or director", "Other"];
+// The kind of role, read from the job title only. The first match wins.
+const ROLE_RULES = [["Economist", /\beconomist\b/], ["Researcher", /\bresearchers?\b/], ["Research scientist", /\bresearch scientist\b/], ["Data scientist", /\bdata scientist\b/], ["Applied or machine learning scientist", /\b(applied|machine learning|ml) scientist\b/], ["Behavioral, decision or other scientist", /\bscientist\b/],
+  ["Analyst", /\banalyst\b/], ["Strategist or consultant", /\b(strategist|consultant)\b/], ["Manager or director", /\b(manager|director|head|vp|vice president|chief)\b/], ["Researcher", /\bresearch\b/], ["Analyst", /\banalytics\b/]];
+export const role = title => ROLE_RULES.find(([, r]) => r.test(title.toLowerCase()))?.[0] || "Other";
+
 export const LEANS = ["Economics", "Psychology", "Both", "Neither"];
 // [label, points, pattern]. Each term counts once however often it appears.
 const ECON = [["economist", 3, /\beconomists?\b/], ["econometrics", 3, /\beconometric/], ["behavioral economics", 2, /behaviou?ral econom/], ["microeconomics", 3, /\bmicroeconom/], ["economics", 2, /(?<!behaviou?ral )\beconomics\b/], ["quasi-experiments", 1, /quasi[- ]experiment|natural experiment/],
-  ["difference-in-differences", 2, /diff(erence)?s?[- ]in[- ]diff/], ["instrumental variables", 2, /instrumental variable|regression discontinuity|synthetic control/], ["causal inference", 1, /causal inference/], ["pricing or elasticity", 1, /elasticit|\bpricing\b/], ["incentives or market design", 1, /incentive (design|structure)|market design|mechanism design|auction/], ["game theory", 2, /game theor/]];
+  ["difference-in-differences", 2, /diff(erence)?s?[- ]in[- ]diff/], ["instrumental variables", 2, /instrumental variable|regression discontinuity|synthetic control/], ["pricing or elasticity", 1, /elasticit|\bpricing\b/], ["incentives or market design", 1, /incentive (design|structure)|market design|mechanism design|auction/], ["game theory", 2, /game theor/]];
 const PSYCH = [["psychology", 3, /\bpsycholog(y|ists?)\b/], ["cognitive science", 2, /cognitive (science|scientist|psycholog)/], ["behavioral science", 2, /behaviou?ral (science|scientist|research)/], ["behavioral economics", 2, /behaviou?ral econom/], ["human behavior", 2, /(human|user|consumer|people'?s) behaviou?rs?\b/], ["psychometrics", 3, /psychometric/],
   ["human-computer interaction", 2, /human[- ]computer interaction|\bhci\b|human factors/], ["social science", 1, /social sciences?\b|sociolog|anthropolog/], ["user research", 1, /user research|ux research|usability/], ["surveys", 1, /\bsurveys?\b/], ["interviews or qualitative", 1, /qualitative|in-depth interview|focus group|ethnograph|diary stud/], ["attitudes, emotion or motivation", 1, /\b(attitudes and|emotions?|emotional response|human motivations?|user motivations?)\b/]];
 // Which field the wording of a posting leans toward, with the terms behind it.
@@ -117,7 +123,7 @@ export function shape({ company, id, title, locations, body, posted, url, payTex
   const cat = category(title, body), location = usLocation(locations);
   if (!cat || !location || !/^https:\/\//.test(url || "")) return null;
   return {
-    id: company + ":" + id, company, title: title.trim(), level: level(title), category: cat, sector: sector(company, body), ...lean(title, body), location, url,
+    id: company + ":" + id, company, title: title.trim(), level: level(title), category: cat, sector: sector(company, body), role: role(title), ...lean(title, body), location, url,
     remote: /remote/i.test(locations.join(" ")), pay: pay(payText || "") || pay(body), years: years(body),
     phd: /\bph\.? ?d\b|doctora/i.test(body),
     posted: posted ? new Date(posted).toISOString().slice(0, 10) : null,
