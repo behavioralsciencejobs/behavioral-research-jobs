@@ -1,20 +1,29 @@
 // Finds public job boards in the Common Crawl web index, tests each one, and adds those with US jobs to sources.json.
 import { readFile, writeFile } from "node:fs/promises";
 import { readBoard } from "../site/feeds.mjs";
-const MINUTES = 40, SKIP = /^(jobgether|embed|api|v1|robots\.txt|favicon\.ico)$|test|demo|sandbox|sample/i;
+const MINUTES = 60, SKIP = /^(jobgether|embed|api|v1|robots\.txt|favicon\.ico)$|test|demo|sandbox|sample/i;
 const wait = ms => new Promise(r => setTimeout(r, ms)), end = Date.now() + MINUTES * 6e4;
 async function get(u) {
-  for (let i = 0; i < 4; i++) try {
-    const r = await fetch(u, { headers: { "user-agent": "behavioral-research-jobs (github.com)" }, signal: AbortSignal.timeout(90000) });
-    if (r.ok) return await r.text(); if (r.status === 404) return "";
-  } catch {} finally { await wait(1500 * (i + 1)); }
+  let why = "";
+  for (let i = 0; i < 5; i++) {
+    try {
+      const r = await fetch(u, { headers: { "user-agent": "behavioral-research-jobs (github.com/behavioralsciencejobs/behavioral-research-jobs)" }, signal: AbortSignal.timeout(100000) });
+      if (r.ok) { const t = await r.text(); await wait(1000); return t; }
+      if (r.status === 404) return "";
+      why = "HTTP " + r.status;
+    } catch (e) { why = e.cause?.code || e.message; }
+    await wait(6000 * (i + 1));
+  }
+  console.log("no answer:", u.slice(30, 170), why);
   return "";
 }
 const file = new URL("../sources.json", import.meta.url), list = JSON.parse(await readFile(file, "utf8")), known = new Set(list.map(s => (s[0] + ":" + s[1]).toLowerCase()));
 const found = new Map(), add = (k, s) => { if (s && s.length < 70 && /^[\w.%\- ]+$/.test(s) && !SKIP.test(s) && !known.has((k + ":" + s).toLowerCase())) found.set((k + ":" + s).toLowerCase(), [k, s]); };
 const first = u => { try { return decodeURIComponent(u.pathname.split("/")[1] || ""); } catch { return ""; } };
 const hosts = [["jobs.ashbyhq.com/*", "ashby"], ["job-boards.greenhouse.io/*", "greenhouse"], ["boards.greenhouse.io/*", "greenhouse"], ["jobs.lever.co/*", "lever"]];
-for (const c of JSON.parse(await get("https://index.commoncrawl.org/collinfo.json") || "[]").slice(0, 3)) for (const [q, kind] of hosts) {
+let crawls = JSON.parse(await get("https://index.commoncrawl.org/collinfo.json") || "[]").slice(0, 3);
+if (!crawls.length) crawls = ["CC-MAIN-2026-51", "CC-MAIN-2026-47", "CC-MAIN-2026-43"].map(id => ({ id, "cdx-api": `https://index.commoncrawl.org/${id}-index` }));
+for (const c of crawls) for (const [q, kind] of hosts) {
   const base = `${c["cdx-api"]}?url=${encodeURIComponent(q)}&output=json&fl=url`; let pages = 1, missed = 0;
   if (Date.now() > end) break;
   try { pages = JSON.parse(await get(base + "&showNumPages=true")).pages; } catch {}
