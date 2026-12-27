@@ -7,14 +7,14 @@ export const text = (html = "") => {
 
 export function category(title, body = "") {
   const t = title.toLowerCase(), b = body.toLowerCase();
-  if (/technician|nurse|recruiter|sourcer|teacher|developer|\btrad(er|ing)\b|expression of interest|sales|account (executive|manager)|physician|therapist|professor|postdoc/.test(t)) return null;
+  if (/technician|nurse|recruiter|sourcer|teacher|developer|\btrad(er|ing)\b|expression of interest|research participants?|sales|account (executive|manager)|physician|therapist|professor|postdoc/.test(t)) return null;
   if (/behaviou?ral (scien|research|insight|econom|design)|behaviou?r scien/.test(t)) return "Behavioral science";
   if (/decision scien/.test(t) && !/engineer/.test(t)) return "Decision science";
   if (/\bquant\w* research/.test(t) && (/market making|options|securities/.test(t) || !/user|ux|market|consumer|survey/.test(t) && !/user research|ux research|usability|mixed[- ]methods|survey (design|research|method)/.test(b))) return null;
   if (/\b(user|ux|design|experience|product|player|mixed[- ]methods|quant\w*) research(er)?\b|\buxr\b/.test(t) && !/engineer|recruit/.test(t)) return "User research";
   if (/survey (scien|method|research|statistic|design)|(research|scientist|statistic|methodolog)\w*\b.*\bsurvey|demograph|social scien|computational social|societal impact|people (scien|research|analytics)|human[- ](behavior|computer|ai)/.test(t) && !/engineer|recruit|land survey/.test(t)) return "Survey and social research";
   if (/(consumer|customer|market|audience) (insights?|research)|insights research/.test(t)) return "Consumer insights";
-  if (/research scientist/.test(t) && /human behaviou?r|behaviou?ral scien|social scien|psycholog/.test(b)) return "Survey and social research";
+  if (/research scientist/.test(t) && !/machine learning|\bml\b|robot/.test(t) && /human behaviou?r|behaviou?ral scien|social scien|psycholog/.test(b)) return "Survey and social research";
   if (/(data|applied|research) scientist|causal/.test(t) && !/engineer/.test(t) && /causal inference|quasi-experiment/.test(b) && /experiment/.test(b)) return "Experimentation";
   return null;
 }
@@ -130,6 +130,8 @@ export function experience(body) {
     if (!n || n > 15 || !/experience|research|industry|relevant|related|working|work\b|role|post|in |manag|leading/i.test(after.slice(0, 80)) || /^\s*(of age|or older|old\b)/.test(after)) continue;
     const before = body.slice(Math.max(0, m.index - 90), m.index).split(/\||;|\.\s/).pop().toLowerCase(), kinds = x => EXP_RULES.filter(([, r]) => r.test(x)).map(([i]) => i);
     let t = kinds(after); if (!t.length && /experience/.test(before)) t = kinds(before);
+    if (t.some(i => [0, 1, 4, 5].includes(i))) t = t.filter(i => ![2, 3, 7].includes(i)); // a specific field outranks a general one
+    else if (t.length > 1) t = t.filter(i => i !== 7);
     if (!t.length || t.length === 1 && t[0] === 7) { if (/\bresearch/.test(after)) t = [6, ...t]; }
     if (!t.length) t = [/experience\s*(in|with|as|within|at)\b|\bin (a|an|the)?\s*\w+/.test(after) && !/(related|relevant|similar|professional|industry|equivalent) (field|role|experience|work)/.test(after) ? 8 : 9];
     const k = t.join(); if (!by.has(k) || by.get(k).n > n) by.set(k, { n, t });

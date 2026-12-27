@@ -1,7 +1,7 @@
 // Finds public job boards in the Common Crawl web index, tests each one, and adds those with US jobs to sources.json.
 import { readFile, writeFile } from "node:fs/promises";
 import { readBoard } from "../site/feeds.mjs";
-const MINUTES = 60, SKIP = /^(jobgether|embed|api|v1|robots\.txt|favicon\.ico)$|test|demo|sandbox|sample/i;
+const MINUTES = 60, SKIP = /^(jobgether|embed|api|v1|robots\.txt|favicon\.ico)$|^[0-9a-f]{8}-[0-9a-f-]{27}$|test|demo|sandbox|sample/i;
 const wait = ms => new Promise(r => setTimeout(r, ms)), end = Date.now() + MINUTES * 6e4;
 async function get(u) {
   let why = "";
