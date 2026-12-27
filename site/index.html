@@ -29,6 +29,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;padding:9px 0}#filt>summa
 <details id="filt" open><summary>Filters</summary><aside>
 <label>Search<input id="q" type="search" placeholder="Title, company or city"></label>
 <fieldset><legend>Type of work</legend><div id="cats"></div></fieldset>
+<fieldset><legend>Field it leans toward</legend><div id="leans"></div></fieldset>
 <fieldset><legend>Level in job title</legend><div id="levels"></div></fieldset>
 <details class="fs"><summary>Employer type</summary><div id="sectors"></div><p class="mute">Guessed from each posting.</p></details>
 <fieldset><legend>Show</legend><label class="c"><input type="checkbox" id="remote">Remote only</label><label class="c"><input type="checkbox" id="phd">Mentions a PhD</label></fieldset>
@@ -48,9 +49,9 @@ summary{cursor:pointer;font-weight:600;min-height:44px;padding:9px 0}#filt>summa
 <p id="smsg" role="status"></p><div class="scroll"><table><thead><tr><th>Source</th><th>Status</th><th>Jobs read</th><th>Matches</th><th>Last read</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="srows"></tbody></table></div><button id="smore" hidden>Show more sources</button>
 <p class="mute">Jobs read is every opening on the board. Matches are the US roles in this site's types of work, before your filters and before duplicates are combined.</p></section></main>
 </div>
-<footer><div class="in"><p id="upd" class="mute"></p><p class="mute">Pay, years and PhD details are picked out of each posting automatically and can be wrong. Check the posting before applying. Not affiliated with any employer listed.</p></div></footer>
+<footer><div class="in"><p id="upd" class="mute"></p><p class="mute">Pay, years, PhD and field details are picked out of each posting automatically and can be wrong. Check the posting before applying. Not affiliated with any employer listed.</p></div></footer>
 <script type="module">
-import{readBoard,dedupe,boardFrom,LEVELS,SECTORS,LIVE}from"./feeds.mjs";
+import{readBoard,dedupe,boardFrom,LEVELS,SECTORS,LEANS,LIVE}from"./feeds.mjs";
 const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const CATS=["Behavioral science","Decision science","User research","Survey and social research","Consumer insights","Experimentation"],IDS=["q","remote","phd","pay","years","days","nocos","nowords"];
@@ -60,16 +61,16 @@ const since=load("lastVisit",0),busy=new Set();
 F.lv??=[...(F.nosenior?LEVELS.slice(LEVELS.indexOf("Senior")):[]),...(F.nointern?["Intern"]:[])];
 if(F.lv.includes("Entry level, junior or associate"))F.lv.push("Entry level or junior","Associate");
 const boxes=(names,pre,where,un)=>names.forEach((c,i)=>{const l=el("label",null,"c"),b=el("input");b.type="checkbox";b.id=pre+i;b.checked=!(un||[]).includes(c);l.append(b,c);$(where).append(l)});
-boxes(CATS,"cat","cats",F.off);boxes(LEVELS,"lev","levels",F.lv);boxes(SECTORS,"sec","sectors",F.sc);
+boxes(CATS,"cat","cats",F.off);boxes(LEVELS,"lev","levels",F.lv);boxes(SECTORS,"sec","sectors",F.sc);boxes(LEANS,"lean","leans",F.ln);
 for(const o of $("pay").options)if(+(o.value=o.value))o.textContent="$"+(+o.value).toLocaleString("en-US");
 const put=()=>IDS.forEach(i=>{const e=$(i);if(e.type==="checkbox")e.checked=!!F[i];else e.value=F[i]??(i==="pay"?"0":"")});put();
-const read=()=>{F={off:CATS.filter((c,i)=>!$("cat"+i).checked),lv:LEVELS.filter((c,i)=>!$("lev"+i).checked),sc:SECTORS.filter((c,i)=>!$("sec"+i).checked)};IDS.forEach(i=>F[i]=$(i).type==="checkbox"?$(i).checked:$(i).value);save("filters",F);cap=40;needWords();draw()};
+const read=()=>{F={off:CATS.filter((c,i)=>!$("cat"+i).checked),lv:LEVELS.filter((c,i)=>!$("lev"+i).checked),sc:SECTORS.filter((c,i)=>!$("sec"+i).checked),ln:LEANS.filter((c,i)=>!$("lean"+i).checked)};IDS.forEach(i=>F[i]=$(i).type==="checkbox"?$(i).checked:$(i).value);save("filters",F);cap=40;needWords();draw()};
 const split=s=>(s||"").toLowerCase().split(",").map(x=>x.trim()).filter(Boolean),isNew=j=>since&&Date.parse(j.firstSeen)>since,st=j=>(j.ids||[j.id]).map(i=>S[i]).find(Boolean);
 const key=s=>s.kind+":"+s.slug;
 // Every enabled source feeds one list, and duplicates are combined last.
 function build(){const on=[...daily,...mine].filter(s=>!off.has(key(s))),all=on.flatMap(s=>live.get(key(s))?.jobs||(s.mine?s.jobs||[]:raw.filter(j=>j.source===key(s))));jobs=dedupe(all);combined=all.length-jobs.length;draw()}
 const pass=j=>{const t=(j.title+" "+j.company+" "+j.location).toLowerCase();
- return!F.off?.includes(j.category)&&!F.lv?.includes(j.level)&&!F.sc?.includes(j.sector)&&(F.q||"").toLowerCase().split(/\s+/).every(w=>t.includes(w))&&(!F.remote||j.remote)&&(!F.phd||j.phd)
+ return!F.off?.includes(j.category)&&!F.lv?.includes(j.level)&&!F.sc?.includes(j.sector)&&!F.ln?.includes(j.lean)&&(F.q||"").toLowerCase().split(/\s+/).every(w=>t.includes(w))&&(!F.remote||j.remote)&&(!F.phd||j.phd)
  &&(!+F.pay||!j.pay||j.pay[1]>=+F.pay)&&(!F.years||!j.years.length||j.years[0]<=+F.years)&&(!F.days||!j.posted||Date.now()-Date.parse(j.posted)<=(+F.days+1)*864e5)
  &&!split(F.nocos).some(c=>j.company.toLowerCase().includes(c))&&!split(F.nowords).some(w=>(" "+(j.words||words[j.id]||"")+" ").includes(" "+w+" ")||t.includes(w))};
 const T={open:["Open",j=>!st(j)&&pass(j)],new:["New since last visit",j=>!st(j)&&isNew(j)&&pass(j)],saved:["Saved",j=>st(j)?.s==="saved"],applied:["Applied",j=>st(j)?.s==="applied"],hidden:["Hidden",j=>st(j)?.s==="hidden"]};
@@ -84,6 +85,7 @@ function draw(){const A=all(),L=A.filter((T[tab]||T.open)[1]).sort((a,b)=>(a.cat
  $("count").textContent=L.length?`${L.length} ${L.length===1?"job":"jobs"}, newest first, with experimentation roles last.`+(combined&&tab==="open"?` ${combined} duplicate ${combined===1?"listing":"listings"} combined.`:""):!loaded?"Loading jobs…":jobs.length?(tab==="open"?"No jobs match these filters. Try loosening one.":tab==="new"?"Nothing new since your last visit.":"Nothing here yet."):"No jobs from the sources you have turned on.";
  $("list").replaceChildren(...L.slice(0,cap).map(j=>{const a=el("article"),h=el("h2"),c=st(j)?.s;h.append(link(j.url,j.title));if(isNew(j))h.append(el("span","New","new"));
   a.append(h,el("p",j.company+" · "+j.location),el("p",j.pay?money(j.pay):"Pay not listed","pay"),el("p",[j.category,j.level!=="No level in title"&&j.level,j.sector&&j.sector!=="Other companies"&&j.sector,j.posted&&"Posted "+new Date(j.posted+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}),j.years.length&&"Years mentioned: "+j.years.join(", "),j.phd&&"Mentions a PhD",j.stale&&"Feed unavailable at last check",j.gone&&"Not in the current list, so it may have closed"].filter(Boolean).join(" · "),"mute"));
+  if(j.lean)a.append(el("p",{Economics:"Leans economics",Psychology:"Leans psychology",Both:"Leans both economics and psychology",Neither:"Leans neither economics nor psychology"}[j.lean]+(j.why?.length?": mentions "+j.why.join(", "):""),"mute"));
   if(j.links?.length>1){const p=el("p","Also listed: ","mute");j.links.slice(1).forEach((l,i)=>p.append(i?", ":"",link(l.url,l.location||"another listing")));a.append(p)}
   const x=el("div",null,"act");for(const[s,n]of[["saved","Save"],["applied","Applied"],["hidden","Hide"]])if(s!==c){const b=el("button",n);b.onclick=()=>mark(j,s);x.append(b)}if(c){const b=el("button","Move back to Open");b.onclick=()=>mark(j,null);x.append(b)}a.append(x);return a}));
  $("more").hidden=L.length<=cap}
@@ -114,7 +116,7 @@ async function check(L){const q=L.filter(s=>!busy.has(key(s))),total=q.length;le
 $("checkall").onclick=()=>check(listed().slice(0,scap).filter(s=>can(s)&&!off.has(key(s))));$("sfilt").onchange=$("sq").oninput=()=>{scap=60;rows()};$("smore").onclick=()=>{scap+=100;rows()};
 $("add").onsubmit=e=>{e.preventDefault();const b=boardFrom($("slink").value);if(!b)return void($("smsg").textContent="That isn't a Greenhouse, Ashby or Lever job board link.");if([...mine,...daily].some(s=>key(s).toLowerCase()===key(b).toLowerCase()))return void($("smsg").textContent="That job board is already on the list.");
  if(!LIVE.includes(b.kind))return void($("smsg").textContent="That type of board can only be read by the daily check.");const s={...b,company:$("sname").value.trim(),mine:true,jobs:[]};mine.unshift(s);keep();e.target.reset();check([s])};
-$("more").onclick=()=>{cap+=40;draw()};$("filt").addEventListener("input",read);$("clear").onclick=()=>{F={};put();document.querySelectorAll("#cats input,#levels input,#sectors input").forEach(b=>b.checked=true);read()};
+$("more").onclick=()=>{cap+=40;draw()};$("filt").addEventListener("input",read);$("clear").onclick=()=>{F={};put();document.querySelectorAll("#cats input,#levels input,#sectors input,#leans input").forEach(b=>b.checked=true);read()};
 if(innerWidth<=800)$("filt").open=false;draw();
 fetch("jobs.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{raw=d.jobs;daily=d.sources;loaded=true;
  if(d.updated){$("upd").textContent="Last daily check "+new Date(d.updated).toLocaleString([], {dateStyle:"medium",timeStyle:"short"});save("lastVisit",Date.now())}

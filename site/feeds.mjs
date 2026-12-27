@@ -61,6 +61,21 @@ export function sector(company, body = "") {
   return SECTORS[6];
 }
 
+export const LEANS = ["Economics", "Psychology", "Both", "Neither"];
+// [label, points, pattern]. Each term counts once however often it appears.
+const ECON = [["economist", 3, /\beconomists?\b/], ["econometrics", 3, /\beconometric/], ["behavioral economics", 2, /behaviou?ral econom/], ["microeconomics", 3, /\bmicroeconom/], ["economics", 2, /(?<!behaviou?ral )\beconomics\b/], ["quasi-experiments", 1, /quasi[- ]experiment|natural experiment/],
+  ["difference-in-differences", 2, /diff(erence)?s?[- ]in[- ]diff/], ["instrumental variables", 2, /instrumental variable|regression discontinuity|synthetic control/], ["causal inference", 1, /causal inference/], ["pricing or elasticity", 1, /elasticit|\bpricing\b/], ["incentives or market design", 1, /incentive (design|structure)|market design|mechanism design|auction/], ["game theory", 2, /game theor/]];
+const PSYCH = [["psychology", 3, /\bpsycholog(y|ists?)\b/], ["cognitive science", 2, /cognitive (science|scientist|psycholog)/], ["behavioral science", 2, /behaviou?ral (science|scientist|research)/], ["behavioral economics", 2, /behaviou?ral econom/], ["human behavior", 2, /(human|user|consumer|people'?s) behaviou?rs?\b/], ["psychometrics", 3, /psychometric/],
+  ["human-computer interaction", 2, /human[- ]computer interaction|\bhci\b|human factors/], ["social science", 1, /social sciences?\b|sociolog|anthropolog/], ["user research", 1, /user research|ux research|usability/], ["surveys", 1, /\bsurveys?\b/], ["interviews or qualitative", 1, /qualitative|in-depth interview|focus group|ethnograph|diary stud/], ["attitudes, emotion or motivation", 1, /\b(attitudes and|emotions?|emotional response|human motivations?|user motivations?)\b/]];
+// Which field the wording of a posting leans toward, with the terms behind it.
+export function lean(title, body = "") {
+  const t = (title + ". " + body).toLowerCase(), score = l => l.filter(x => x[2].test(t)), sum = l => l.reduce((n, x) => n + x[1], 0);
+  const e = score(ECON), p = score(PSYCH), a = sum(e), b = sum(p), on = 3;
+  const lean = a >= on && b >= on && Math.max(a, b) < 2 * Math.min(a, b) ? "Both" : a >= on && a > b ? "Economics" : b >= on && b > a ? "Psychology" : "Neither";
+  const names = l => l.sort((x, y) => y[1] - x[1]).slice(0, 3).map(x => x[0]);
+  return { lean, why: lean === "Neither" ? [] : [...new Set(lean === "Economics" ? names(e) : lean === "Psychology" ? names(p) : [...names(e).slice(0, 2), ...names(p).slice(0, 2)])] };
+}
+
 const plain = s => s.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9+]+/g, " ").trim();
 const companyKey = c => plain(c).replace(/\b(inc|llc|ltd|corp|corporation|company|co|usa|us)\b/g, "").replace(/ +/g, " ").trim();
 const titleKey = t => plain(t.replace(/[([](remote|hybrid|us|usa|united states)[^)\]]*[)\]]/gi, "").replace(/\s[-–—]\s(remote|hybrid)\s*$/i, "")).replace(/\bsr\b/g, "senior").replace(/\bjr\b/g, "junior");
@@ -102,7 +117,7 @@ export function shape({ company, id, title, locations, body, posted, url, payTex
   const cat = category(title, body), location = usLocation(locations);
   if (!cat || !location || !/^https:\/\//.test(url || "")) return null;
   return {
-    id: company + ":" + id, company, title: title.trim(), level: level(title), category: cat, sector: sector(company, body), location, url,
+    id: company + ":" + id, company, title: title.trim(), level: level(title), category: cat, sector: sector(company, body), ...lean(title, body), location, url,
     remote: /remote/i.test(locations.join(" ")), pay: pay(payText || "") || pay(body), years: years(body),
     phd: /\bph\.? ?d\b|doctora/i.test(body),
     posted: posted ? new Date(posted).toISOString().slice(0, 10) : null,
