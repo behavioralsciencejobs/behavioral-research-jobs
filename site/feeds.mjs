@@ -120,8 +120,10 @@ export function boardFrom(link) {
   return null;
 }
 
-export const EXPERIENCE = ["User or UX research", "Market research or consumer insights", "Data science, analytics or statistics", "Machine learning or engineering", "People analytics or HR", "Behavioral or social science", "Research in general", "Managing people or projects", "Another field", "Not specified"];
-const EXP_RULES = [[0, /\bux\b|\buxr\b|user[- ](experience|research|centered)|usability|(product|design|human factors|mixed[- ]methods?) research|\bhci\b/], [1, /market(ing)? research|(consumer|customer|audience|market|shopper) (insights?|research)|brand (tracking|strategy)/], [2, /data scien|analytics|statistic|quantitative|data anal|analysis|experimentation|causal inference|a\/b test|econometric|\bsql\b|python|modeling|economi/], [3, /machine learning|\bml\b|\bai\b|software|engineer|programming|algorithm|java\b|deep learning/], [4, /people (analytics|science|research)|human resources|\bhr\b|talent|industrial[- ]organi/], [5, /behaviou?ral (scien|research|econ)|social scien|psycholog|cognitive/], [7, /manag(ing|ement|er)|leading|leadership|supervis|mentoring/]];
+export const EXPERIENCE = ["User or UX research", "Market research or consumer insights", "Data science or analytics", "Machine learning or engineering", "People analytics or HR", "Behavioral or social science", "Research in general", "Managing people or projects", "Another field", "Not specified", "Statistics or quantitative methods"];
+// The order to show them in. Positions in the list above are saved in browsers, so new ones go at its end.
+export const EXPERIENCE_ORDER = [0, 1, 2, 10, 3, 4, 5, 6, 7, 8, 9];
+const EXP_RULES = [[0, /\bux\b|\buxr\b|user[- ](experience|research|centered)|usability|(product|design|human factors|mixed[- ]methods?) research|\bhci\b/], [1, /market(ing)? research|(consumer|customer|audience|market|shopper) (insights?|research)|brand (tracking|strategy)/], [2, /data scien|analytics|data anal|analytical|(?<!statistical |quantitative )analysis|\bsql\b|python|(data|predictive) model/], [10, /statistic|quantitative|causal inference|experimentation|experimental design|a\/b test|econometric|economi/], [3, /machine learning|\bml\b|\bai\b|software|engineer|programming|algorithm|java\b|deep learning/], [4, /people (analytics|science|research)|human resources|\bhr\b|talent|industrial[- ]organi/], [5, /behaviou?ral (scien|research|econ)|social scien|psycholog|cognitive/], [7, /manag(ing|ement|er)|leading|leadership|supervis|mentoring/]];
 // Each request for years of experience, with the kinds of experience named beside it: [{ n, t: [index in EXPERIENCE] }].
 export function experience(body) {
   const by = new Map();
@@ -130,7 +132,7 @@ export function experience(body) {
     if (!n || n > 15 || !/experience|research|industry|relevant|related|working|work\b|role|post|in |manag|leading/i.test(after.slice(0, 80)) || /^\s*(of age|or older|old\b)/.test(after)) continue;
     const before = body.slice(Math.max(0, m.index - 90), m.index).split(/\||;|\.\s/).pop().toLowerCase(), kinds = x => EXP_RULES.filter(([, r]) => r.test(x)).map(([i]) => i);
     let t = kinds(after); if (!t.length && /experience/.test(before)) t = kinds(before);
-    if (t.some(i => [0, 1, 4, 5].includes(i))) t = t.filter(i => ![2, 3, 7].includes(i)); // a specific field outranks a general one
+    if (t.some(i => [0, 1, 4, 5].includes(i))) t = t.filter(i => ![2, 3, 7, 10].includes(i)); // a specific field outranks a general one
     else if (t.length > 1) t = t.filter(i => i !== 7);
     if (!t.length || t.length === 1 && t[0] === 7) { if (/\bresearch/.test(after)) t = [6, ...t]; }
     if (!t.length) t = [/experience\s*(in|with|as|within|at)\b|\bin (a|an|the)?\s*\w+/.test(after) && !/(related|relevant|similar|professional|industry|equivalent) (field|role|experience|work)/.test(after) ? 8 : 9];

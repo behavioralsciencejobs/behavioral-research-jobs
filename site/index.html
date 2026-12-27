@@ -53,7 +53,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;padding:9px 0}#filt>summa
 </div>
 <footer><div class="in"><p id="upd" class="mute"></p><p class="mute">Pay, years, experience, PhD and field details are picked out of each posting automatically and can be wrong. Check the posting before applying. Not affiliated with any employer listed.</p></div></footer>
 <script type="module">
-import{readBoard,dedupe,boardFrom,LEVELS,SECTORS,LEANS,ROLES,EXPERIENCE,LIVE}from"./feeds.mjs";
+import{readBoard,dedupe,boardFrom,LEVELS,SECTORS,LEANS,ROLES,EXPERIENCE,EXPERIENCE_ORDER,LIVE}from"./feeds.mjs";
 const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const CATS=["Behavioral science","Decision science","User research","Survey and social research","Consumer insights","Experimentation"],IDS=["q","remote","phd","pay","years","days","nocos","nowords"];
@@ -63,11 +63,12 @@ const since=load("lastVisit",0),busy=new Set();
 F.lv??=[...(F.nosenior?LEVELS.slice(LEVELS.indexOf("Senior")):[]),...(F.nointern?["Intern"]:[])];
 if(F.lv.includes("Entry level, junior or associate"))F.lv.push("Entry level or junior","Associate");
 const boxes=(names,pre,where,un)=>names.forEach((c,i)=>{const l=el("label",null,"c"),b=el("input");b.type="checkbox";b.id=pre+i;b.checked=!(un||[]).includes(c);l.append(b,c);$(where).append(l)});
-EXPERIENCE.forEach((x,i)=>{const l=el("label",x),z=el("select");z.id="xp"+i;for(const[v,t]of[["","Any"],["0","Hide if asked for"],...[1,2,3,4,5,7,10].map(n=>[String(n),"Up to "+n+(n>1?" years":" year")])]){const o=el("option",t);o.value=v;z.append(o)}z.value=F.xp?.[i]??"";l.append(z);$("xps").append(l)});
+if(F.xp?.[2]!=null&&!F.xpSplit)F.xp[10]??=F.xp[2];
+EXPERIENCE_ORDER.forEach(i=>{const x=EXPERIENCE[i],l=el("label",x),z=el("select");z.id="xp"+i;for(const[v,t]of[["","Any"],["0","Hide if asked for"],...[1,2,3,4,5,7,10].map(n=>[String(n),"Up to "+n+(n>1?" years":" year")])]){const o=el("option",t);o.value=v;z.append(o)}z.value=F.xp?.[i]??"";l.append(z);$("xps").append(l)});
 boxes(CATS,"cat","cats",F.off);boxes(LEVELS,"lev","levels",F.lv);boxes(SECTORS,"sec","sectors",F.sc);boxes(LEANS,"lean","leans",F.ln);boxes(ROLES,"role","roles",F.rl);
 for(const o of $("pay").options)if(+(o.value=o.value))o.textContent="$"+(+o.value).toLocaleString("en-US");
 const put=()=>IDS.forEach(i=>{const e=$(i);if(e.type==="checkbox")e.checked=!!F[i];else e.value=F[i]??(i==="pay"?"0":"")});put();
-const read=()=>{F={off:CATS.filter((c,i)=>!$("cat"+i).checked),lv:LEVELS.filter((c,i)=>!$("lev"+i).checked),sc:SECTORS.filter((c,i)=>!$("sec"+i).checked),ln:LEANS.filter((c,i)=>!$("lean"+i).checked),rl:ROLES.filter((c,i)=>!$("role"+i).checked),xp:Object.fromEntries(EXPERIENCE.map((x,i)=>[i,$("xp"+i).value]).filter(x=>x[1]!==""))};IDS.forEach(i=>F[i]=$(i).type==="checkbox"?$(i).checked:$(i).value);save("filters",F);cap=40;needWords();draw()};
+const read=()=>{F={off:CATS.filter((c,i)=>!$("cat"+i).checked),lv:LEVELS.filter((c,i)=>!$("lev"+i).checked),sc:SECTORS.filter((c,i)=>!$("sec"+i).checked),ln:LEANS.filter((c,i)=>!$("lean"+i).checked),rl:ROLES.filter((c,i)=>!$("role"+i).checked),xpSplit:1,xp:Object.fromEntries(EXPERIENCE.map((x,i)=>[i,$("xp"+i).value]).filter(x=>x[1]!==""))};IDS.forEach(i=>F[i]=$(i).type==="checkbox"?$(i).checked:$(i).value);save("filters",F);cap=40;needWords();draw()};
 const split=s=>(s||"").toLowerCase().split(",").map(x=>x.trim()).filter(Boolean),isNew=j=>since&&Date.parse(j.firstSeen)>since,st=j=>(j.ids||[j.id]).map(i=>S[i]).find(Boolean);
 const key=s=>s.kind+":"+s.slug;
 // Every enabled source feeds one list, and duplicates are combined last.
