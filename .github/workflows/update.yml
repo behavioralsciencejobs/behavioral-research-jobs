@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: actions/cache@v4
-        with: { path: cache, key: "pages-${{ github.run_id }}", restore-keys: pages- }
+        with: { path: cache, key: "pages-v2-${{ github.run_id }}", restore-keys: pages-v2- }
       - run: node scripts/update.mjs
       - name: Save the list
         run: |
@@ -24,7 +24,7 @@ jobs:
           git add site/jobs.json data/ledger.json
           git diff --cached --quiet || git commit -m "Update job list"
           for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done; exit 1
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-v2-artifact@v3
         with: { path: site }
       - id: deploy
         uses: actions/deploy-pages@v4
