@@ -1,7 +1,8 @@
 // Orders jobs by how closely they resemble the ones a visitor opened, saved or applied to, and differ from the ones they hid.
 // Everything runs in the visitor's browser. The same history and the same jobs always give the same order: no randomness, no clock, no AI.
 
-export const SIGNAL = { applied: 5, saved: 3, opened: 1, hidden: 3 }; // how much each action counts
+export const SIGNAL = { applied: 5, saved: 3, opened: 1, openedAfterReading: 2, hidden: 3 }; // how much each action counts
+// Reading a posting on this site counts for nothing by itself: it may only mean the summary was unclear. What the visitor does next is what counts.
 export const REASONS = { // a reason given for hiding points the lesson at the right details
   "Not enough experience": ["exp"], "Too senior or junior": ["level", "exp"], "Wrong kind of work": ["type", "role", "lean", "title", "words"], "Wrong industry": ["industry"], "Not this company": ["company"], "Location or pay": ["place", "pay"], "Not about fit": []
 };
@@ -36,7 +37,7 @@ export function details(j, expNames = []) {
   return f;
 }
 
-// history: [{ ids, job, action: "applied" | "saved" | "opened" | "hidden", times, reason, words }]
+// history: [{ ids, job, action: "applied" | "saved" | "opened" | "hidden", times, read, reason, words }]
 // wordsOf(job) returns the words of a posting as one string, or "".
 export function learn(history, jobs, { expNames = [], wordsOf = () => "", ignore = [] } = {}) {
   const skip = new Set(ignore), share = new Map(), df = new Map(), split = s => s ? [...new Set(s.split(" "))] : [];
@@ -48,7 +49,7 @@ export function learn(history, jobs, { expNames = [], wordsOf = () => "", ignore
 
   const like = new Map(), hide = new Map(), totals = { like: {}, hide: {} }, own = new Map(), items = [];
   for (const h of [...history].sort((a, b) => a.ids[0] < b.ids[0] ? -1 : 1)) {
-    const bad = h.action === "hidden", base = h.action === "opened" ? Math.min(2, 1 + 0.5 * ((h.times || 1) - 1)) : SIGNAL[h.action], why = REASONS[h.reason];
+    const bad = h.action === "hidden", base = h.action === "opened" ? (h.read ? SIGNAL.openedAfterReading : SIGNAL.opened) + Math.min(h.read ? 0.5 : 1, 0.5 * ((h.times || 1) - 1)) : SIGNAL[h.action], why = REASONS[h.reason];
     if (!base || why && !why.length) continue;
     const live = jobs.find(j => j.ids?.some(i => h.ids.includes(i))), short = bad && h.reason === "Not enough experience", long = short ? tooMuch(live || h.job, expNames) : [];
     const about = short && !long.length ? ["level"] : why; // no years stated: the title's level is the best clue

@@ -24,6 +24,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;padding:9px 0}#filt>summa
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:middle}td:nth-child(3),td:nth-child(4){font-variant-numeric:tabular-nums}.found{display:table-row}td button{min-height:36px;padding:4px 12px;font-size:14px;margin-right:6px}
 .ok{color:light-dark(#0b6b50,#6fd6b3);font-weight:600}.bad{color:light-dark(#b3261e,#ff8a80);font-weight:600}.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 @media(max-width:700px){#add{grid-template-columns:1fr}thead{display:none}tr{display:grid;grid-template-columns:1fr 1fr;padding:12px 0;border-bottom:1px solid var(--line)}td{border:0;padding:2px 0}td:first-child,td:nth-child(2),td:last-child{grid-column:1/-1}td:nth-child(3)::before{content:"Read: "}td:nth-child(4)::before{content:"Matches: "}td:nth-child(5)::before{content:"Last read: "}td:nth-child(5){grid-column:1/-1}}
+.post{background:var(--soft);border-radius:10px;padding:18px 20px;margin-top:12px;overflow-wrap:anywhere}.post>*{max-width:70ch}.post h3{font-size:17px;line-height:1.35;margin:20px 0 6px}.post h3:first-child{margin-top:0}.post p{margin:0 0 10px}.post ul{margin:0 0 12px;padding-left:20px}.post li{margin:4px 0}.post .act{border-top:1px solid var(--line);padding-top:14px;margin-top:16px;align-items:center}
 </style></head><body>
 <header><div class="in"><h1>Behavioral Research Jobs</h1><p>US roles in behavioral science, user research, survey research, consumer insights and experimentation, read daily from employers' own job feeds and career sites.</p></div></header>
 <div class="in modes" role="group" aria-label="How to browse"><button id="m-match">Best matches</button><button id="m-filter">Filters</button><span class="mute" id="modetext"></span></div>
@@ -44,7 +45,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;padding:9px 0}#filt>summa
 <label>Hide companies<input id="nocos" placeholder="Separate with commas"></label>
 <label>Hide jobs that mention<input id="nowords" placeholder="Words, separated by commas"></label>
 <button id="clear">Clear filters</button>
-<p class="mute">Filters, saved jobs, application notes, the jobs you open and sources you add stay in this browser. They aren't sent anywhere.</p>
+<p class="mute">Filters, saved jobs, application notes, the jobs you read or open and sources you add stay in this browser. They aren't sent anywhere.</p>
 </aside></details>
 <main><p class="mute bar" id="age" hidden><span id="agetext" role="status"></span><button id="refresh" hidden>Refresh</button></p><p id="due" hidden><span id="duetext"></span> <button class="src" id="dueopen">See them</button></p><div class="tabs" id="tabs"></div>
 <div class="bar" id="sortbar"><label class="c"><input type="checkbox" id="outside">Only jobs my filters would leave out</label><button id="rerank" hidden>Update order</button></div>
@@ -59,7 +60,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;padding:9px 0}#filt>summa
 <div id="toast" role="status" hidden></div>
 <footer><div class="in"><p id="upd" class="mute"></p><p class="mute">Pay, years, experience, PhD, field and industry details are picked out of each posting automatically and can be wrong. Check the posting before applying. Not affiliated with any employer listed.</p></div></footer>
 <script type="module">
-import{readBoard,dedupe,boardFrom,LEVELS,SECTORS,LEANS,ROLES,EXPERIENCE,EXPERIENCE_ORDER,LIVE,OTHER_ROLES}from"./feeds.mjs";import{INDUSTRIES}from"./industries.mjs";import{learn,rank,REASONS}from"./rank.mjs";
+import{readBoard,dedupe,boardFrom,LEVELS,SECTORS,LEANS,ROLES,EXPERIENCE,EXPERIENCE_ORDER,LIVE,OTHER_ROLES,livePost}from"./feeds.mjs";import{INDUSTRIES}from"./industries.mjs";import{learn,rank,REASONS}from"./rank.mjs";
 const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const CATS=["Behavioral science","Decision science","User research","Survey and social research","Consumer insights","Experimentation",OTHER_ROLES],IDS=["q","remote","phd","pay","years","days","nocos","nowords"];
@@ -82,22 +83,37 @@ const read=()=>{F={off:CATS.filter((c,i)=>!$("cat"+i).checked),lv:LEVELS.filter(
 const split=s=>(s||"").toLowerCase().split(",").map(x=>x.trim()).filter(Boolean),isNew=j=>since&&Date.parse(j.firstSeen)>since,st=j=>(j.ids||[j.id]).map(i=>S[i]).find(Boolean);
 const key=s=>s.kind+":"+s.slug;
 // ---- Ranking. Jobs opened are kept in O; saved, applied and hidden jobs are already in S. ----
-let O=load("opened",{}),ignored=load("rankIgnore",[]),mode=load("mode",null),model=null,order=new Map(),dirty=false;
+let O=load("opened",{}),R=load("read",{}),ignored=load("rankIgnore",[]),mode=load("mode",null),model=null,order=new Map(),dirty=false;
 const ENOUGH=3,wordsOf=j=>j.words||(j.ids||[j.id]).map(i=>words[i]).find(Boolean)||"",slim=j=>{const{words,why,links,gone,stale,...k}=j;return k};
 const keepWords=j=>{const w=wordsOf(j);return w?w.split(" ").slice(0,600).join(" "):""};
 function history(){const out=[],used=new Set();for(const[id,x]of Object.entries(S)){const ids=x.job?.ids||[id];ids.forEach(i=>used.add(i));out.push({ids,job:x.job||{id},action:x.s,reason:x.reason,words:x.words?x.words.split(" "):[]})}
- for(const[id,x]of Object.entries(O)){const ids=x.job.ids||[id];if(!ids.some(i=>used.has(i)))out.push({ids,job:x.job,action:"opened",times:x.n,words:x.words?x.words.split(" "):[]})}return out.filter(h=>h.job.category)}
+ for(const[id,x]of Object.entries(O)){const ids=x.job.ids||[id];if(!ids.some(i=>used.has(i)))out.push({ids,job:x.job,action:"opened",times:x.n,read:x.read,words:x.words?x.words.split(" "):[]})}return out.filter(h=>h.job.category)}
 // Two separate ways to browse: the ranking ignores the filters, and the filters ignore the ranking.
 mode??=load("sort",null)==="new"||history().length<ENOUGH?"filter":"match";
 const byMatch=()=>mode==="match";
 function setMode(m){mode=m;save("mode",m);tab=tab==="sources"?"open":tab;cap=40;reorder();needWords();draw()}
 // The order is worked out when the list loads or a tab opens, not after every click, so jobs don't jump around.
 function reorder(){model=learn(history(),jobs,{expNames:EXPERIENCE,wordsOf,ignore:ignored});order=new Map(rank(all(),model).map((x,i)=>[x.j.id,{i,...x}]));dirty=false}
-function opened(j){const id=j.id,was=O[id];O[id]={n:Math.min((was?.n||0)+1,5),at:Date.now(),job:slim(j),words:keepWords(j)};const k=Object.keys(O);if(k.length>300)k.sort((a,b)=>O[a].at-O[b].at).slice(0,k.length-300).forEach(i=>delete O[i]);
+function opened(j){const id=j.id,was=O[id];O[id]={n:Math.min((was?.n||0)+1,5),read:!!was?.read||wasRead(j),at:Date.now(),job:slim(j),words:keepWords(j)};const k=Object.keys(O);if(k.length>300)k.sort((a,b)=>O[a].at-O[b].at).slice(0,k.length-300).forEach(i=>delete O[i]);
  if(!save("opened",O)){for(const i in O)O[i].words="";save("opened",O)}dirty=true;tools()}
+// ---- Reading a posting here. Remembered only so a later click through to the employer can count for more. ----
+const reading=new Set(),posts=new Map(),wasRead=j=>(j.ids||[j.id]).some(i=>R[i]);
+function readHere(j){R[j.id]=Date.now();const k=Object.keys(R);if(k.length>600)k.sort((a,b)=>R[a]-R[b]).slice(0,k.length-600).forEach(i=>delete R[i]);save("read",R)}
+async function loadPost(j){const kind=(j.source||"").split(":")[0];if(LIVE.includes(kind))return livePost(j);if(!j.text)return[];
+ const r=await fetch(`posts/${j.text}.json`);if(r.status===404)return null;if(!r.ok)throw Error();return r.json()}
+function fillPost(d,j){const v=posts.get(j.id),say=t=>d.replaceChildren(el("p",t));
+ if(!v){say("Loading the posting…");loadPost(j).then(x=>{posts.set(j.id,{x});if(x?.length)readHere(j)},()=>posts.set(j.id,{bad:true})).then(()=>{const now=document.getElementById(d.id);if(now)fillPost(now,j)});posts.set(j.id,{wait:true});return}
+ if(v.wait)return say("Loading the posting…");
+ if(v.bad||!v.x?.length){say(v.bad?"The posting couldn't be loaded. Check your connection or open it on the employer's site.":v.x?"This posting can't be shown here. Open it on the employer's site instead.":"This posting is no longer on the employer's job board, so it has probably closed.");if(v.bad)posts.delete(j.id)}
+ else{const out=[];let u=null;for(const[k,t]of v.x){if(k==="li"){if(!u)out.push(u=el("ul"));u.append(el("li",t))}else{u=null;out.push(el(k==="h"?"h3":"p",t))}}d.replaceChildren(...out)}
+ const x=el("div",null,"act"),c=st(j)?.s,b=(n,f)=>{const z=el("button",n);z.onclick=f;x.append(z)};x.append(track(link(j.url,"Open the original posting"),j));
+ for(const[s,n]of[["saved","Save"],["applied","Applied"],["hidden","Hide"]])if(s!==c)b(n,()=>{reading.delete(j.id);mark(j,s)});b("Close posting",()=>closePost(j));d.append(x)}
+function closePost(j){reading.delete(j.id);const d=document.getElementById(postId(j)),a=d?.closest("article"),b=a?.querySelector("[aria-expanded]");d?.remove();if(!b)return;b.setAttribute("aria-expanded",false);b.textContent=wasRead(j)?"Read again":"Read posting";b.focus({preventScroll:true});if(a.getBoundingClientRect().top<0)a.scrollIntoView()}
+const postId=j=>"p-"+j.id.replace(/\W/g,"_");
+function openPost(j,b){reading.add(j.id);b.setAttribute("aria-expanded",true);b.textContent="Close posting";const d=el("div",null,"post");d.id=postId(j);b.closest("article").append(d);fillPost(d,j)}
 function tools(){const n=model?.actions||0,h=history().length,m=byMatch();$("rerank").hidden=!m||!dirty;$("wrap").classList.toggle("ranked",m);$("m-match").setAttribute("aria-pressed",m);$("m-filter").setAttribute("aria-pressed",!m);
  $("modetext").textContent=m?"Ordered by what you open, save, apply to and hide. Filters are off.":"Only jobs that fit your filters, newest first.";
- $("learntext").textContent=!h?"Nothing yet. Open, save, apply to or hide a few jobs, and the most similar ones will move to the top. Hiding with a reason teaches it fastest.":`Based on ${n} ${n===1?"job":"jobs"} you opened, saved, applied to or hid.`+(n<ENOUGH?" It needs a few more to be useful.":"")+" Applying counts most, then saving or hiding, then opening. The same history always gives the same order.";
+ $("learntext").textContent=!h?"Nothing yet. Open, save, apply to or hide a few jobs, and the most similar ones will move to the top. Hiding with a reason teaches it fastest.":`Based on ${n} ${n===1?"job":"jobs"} you opened, saved, applied to or hid.`+(n<ENOUGH?" It needs a few more to be useful.":"")+" Applying counts most, then saving or hiding, then opening. Reading a posting here doesn't count by itself, but opening it on the employer's site afterwards counts double. The same history always gives the same order.";
  $("prefacts").hidden=!h;const P=model?.prefs||[],up=P.filter(p=>!p.ignored&&p.pull>.1).slice(0,10),dn=P.filter(p=>!p.ignored&&p.pull<-.1).slice(-10).reverse(),ig=P.filter(p=>p.ignored);
  $("prefs").replaceChildren(...[["Moves jobs up",up,"Ignore"],["Moves jobs down",dn,"Ignore"],["Ignored",ig,"Use again"]].filter(x=>x[1].length).map(([t,l,a])=>{const d=el("div"),u=el("ul");for(const p of l){const i=el("li",p.label+" "),b=el("button",a,"src");b.setAttribute("aria-label",a+": "+p.label);b.onclick=()=>{ignored=p.ignored?ignored.filter(k=>k!==p.key):[...ignored,p.key];save("rankIgnore",ignored);reorder();draw()};i.append(b);u.append(i)}d.append(el("h3",t),u);return d}))}
 // ---- Applications: date, stage, follow-up and notes live beside the saved status, in this browser only. ----
@@ -154,7 +170,7 @@ function draw(){const A=all(),L=A.filter((T[tab]||T.open)[1]).sort((a,b)=>(byMat
   if(j.visa)a.append(el("p",j.visa.length?"Visa and work eligibility: "+j.visa.map(x=>"“"+x+"”").join(" "):"Visa and work eligibility: not mentioned in the posting","mute"));
   if(j.lean)a.append(el("p",{Economics:"Leans economics",Psychology:"Leans psychology",Both:"Leans both economics and psychology",Neither:"Leans neither economics nor psychology"}[j.lean]+(j.why?.length?": mentions "+j.why.join(", "):""),"mute"));
   if(j.links?.length>1){const p=el("p","Also listed: ","mute");j.links.slice(1).forEach((l,i)=>p.append(i?", ":"",track(link(l.url,l.location||"another listing"),j)));a.append(p)}
-  const x=el("div",null,"act");for(const[s,n]of[["saved","Save"],["applied","Applied"],["hidden","Hide"]])if(s!==c){const b=el("button",n);b.onclick=()=>mark(j,s);x.append(b)}if(c){const b=el("button","Move back to Open");b.onclick=()=>mark(j,null);x.append(b)}a.append(x);if(c==="applied")a.append(tracker(j));return a}));
+  const x=el("div",null,"act"),rd=el("button",reading.has(j.id)?"Close posting":wasRead(j)?"Read again":"Read posting");rd.setAttribute("aria-expanded",reading.has(j.id));rd.onclick=()=>reading.has(j.id)?closePost(j):openPost(j,rd);x.append(rd);for(const[s,n]of[["saved","Save"],["applied","Applied"],["hidden","Hide"]])if(s!==c){const b=el("button",n);b.onclick=()=>mark(j,s);x.append(b)}if(c){const b=el("button","Move back to Open");b.onclick=()=>mark(j,null);x.append(b)}a.append(x);if(c==="applied")a.append(tracker(j));if(reading.has(j.id)){const d=el("div",null,"post");d.id=postId(j);a.append(d);fillPost(d,j)}return a}));
  $("more").hidden=L.length<=cap}
 const state=s=>live.get(key(s))||s;
 let scap=60;const shown=new Set();
@@ -186,7 +202,7 @@ $("add").onsubmit=e=>{e.preventDefault();const b=boardFrom($("slink").value);if(
 $("more").onclick=()=>{cap+=40;draw()};$("filt").addEventListener("input",read);$("clear").onclick=()=>{F={};put();document.querySelectorAll("#xps select").forEach(z=>z.value="");document.querySelectorAll("#cats input,#levels input,#sectors input,#leans input,#roles input,#inds input").forEach(b=>b.checked=true);read()};
 if(innerWidth<=800)$("filt").open=false;draw();
 $("dueopen").onclick=()=>{tab="applied";cap=40;draw()};$("m-match").onclick=()=>setMode("match");$("m-filter").onclick=()=>setMode("filter");$("outside").onchange=()=>{cap=40;draw()};$("rerank").onclick=()=>{reorder();draw()};
-$("forget").onclick=()=>toast("Forget the jobs you opened, your hide reasons and ignored details? Saved, applied and hidden jobs stay in their tabs and still count.",[["Forget",()=>{O={};ignored=[];for(const i in S)delete S[i].reason;save("opened",O);save("rankIgnore",ignored);save("status",S);reorder();draw();$("toast").hidden=true}],["Cancel",()=>{$("toast").hidden=true}]]);
+$("forget").onclick=()=>toast("Forget the jobs you read and opened, your hide reasons and ignored details? Saved, applied and hidden jobs stay in their tabs and still count.",[["Forget",()=>{O={};R={};save("read",R);ignored=[];for(const i in S)delete S[i].reason;save("opened",O);save("rankIgnore",ignored);save("status",S);reorder();draw();$("toast").hidden=true}],["Cancel",()=>{$("toast").hidden=true}]]);
 // ---- Data age and refresh. The daily list is the base; a refresh re-reads boards with matches from this browser. ----
 let dailyAt=0,refreshedAt=0,refreshing=false,note="";const HOUR=36e5;
 const ago=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4)),h=Math.floor(m/60);return m<1?"just now":m<60?`${m} ${m===1?"minute":"minutes"} ago`:h<48?`${h} ${h===1?"hour":"hours"} ago`:`${Math.floor(h/24)} days ago`};

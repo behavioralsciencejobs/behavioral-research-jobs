@@ -6,6 +6,30 @@ export const text = (html = "") => {
   return un(block.replace(/<[^>]+>/g, " ")).replace(/(\|\s*)+/g, "| ").replace(/\s+/g, " ").trim();
 };
 
+const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", rsquo: "’", lsquo: "‘", ldquo: "“", rdquo: "”", bull: "•", middot: "·", hellip: "…", reg: "®", trade: "™", copy: "©", eacute: "é", deg: "°", euro: "€", pound: "£", zwnj: "", zwj: "", shy: "" };
+const entities = s => s.replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi, (m, d, x, n) => { const c = d ? +d : x ? parseInt(x, 16) : 0; return c ? (c < 0x110000 ? String.fromCodePoint(c) : "") : NAMED[n?.toLowerCase()] ?? m; });
+// Turns a posting into plain pieces for reading: [["h" | "p" | "li", text]]. No markup from the posting is kept.
+export function pieces(html = "") {
+  if (!/<[a-z]/i.test(html) && /&lt;[a-z]/i.test(html)) html = entities(html); // some feeds escape the whole posting
+  html = html.replace(/<(script|style)\b[^]*?<\/\1>|<!--[^]*?-->/gi, "");
+  if (!/<(p|li|br|div|h\d)\b/i.test(html)) html = html.replace(/\r?\n/g, "<br>");
+  const out = []; let buf = "", bold = 0, li = 0, head = 0, plain = false;
+  const flush = () => {
+    let t = entities(buf).replace(/[\u200b\ufeff]/g, "").replace(/\s+/g, " ").trim(); const dot = /^[•●▪◦·*-]\s+/.test(t); if (dot) t = t.replace(/^\S+\s+/, "");
+    if (/[\p{L}\p{N}]/u.test(t)) out.push([dot || li ? "li" : (head || !plain || /^[^.!?]{3,60}:$/.test(t)) && t.length < 110 ? "h" : "p", t]);
+    buf = ""; plain = false;
+  };
+  for (const [, close, tag, chars] of html.matchAll(/<(\/?)([a-z][a-z0-9]*)\b[^>]*>|([^<]+|<)/gi)) {
+    if (chars) { buf += chars; if (!bold && entities(chars).trim()) plain = true; continue; }
+    const t = tag.toLowerCase(), n = close ? -1 : 1;
+    if (t === "b" || t === "strong") { bold = Math.max(0, bold + n); continue; }
+    if (!/^(p|div|li|ul|ol|br|h[1-6]|tr|table|section|article|hr|blockquote|dt|dd|dl)$/.test(t)) { if (t === "td" || t === "th") buf += " "; continue; }
+    flush();
+    if (t === "li") li = Math.max(0, li + n); else if (/^h\d/.test(t)) head = Math.max(0, head + n);
+  }
+  flush(); return out;
+}
+
 export function category(title, body = "") {
   const t = title.toLowerCase(), b = body.toLowerCase();
   if (/technician|nurse|recruiter|sourcer|teacher|developer|\btrad(er|ing)\b|expression of interest|research participants?|sales|account (executive|manager)|physician|therapist|professor|postdoc/.test(t)) return null;
@@ -187,13 +211,13 @@ export function shape({ company, id, title, locations, body, posted, url, payTex
   };
 }
 
-async function get(url) {
+async function get(url, tries = 2) {
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(url, { signal: AbortSignal.timeout(45000) });
       if (!r.ok) throw Object.assign(Error(r.status === 404 ? "Job board not found" : "The job board returned error " + r.status), { stop: r.status < 500 && r.status !== 429, wait: r.status === 429 ? Math.min(+r.headers.get("retry-after") || 20 * (i + 1), 90) * 1000 : 0 });
       return await r.json();
-    } catch (e) { if (e.stop || i >= (e.wait ? 4 : 2)) throw e; await new Promise(r => setTimeout(r, e.wait || 2500 * (i + 1))); }
+    } catch (e) { if (e.stop || i >= (e.wait && tries > 1 ? 4 : tries)) throw e; await new Promise(r => setTimeout(r, e.wait || 2500 * (i + 1))); }
   }
 }
 
@@ -225,15 +249,27 @@ export const readers = {
     const total = (await page("")).hits || 0;
     for (const q of SEARCHES) for (const j of (await page(q)).jobs || []) if (maybe(j.title)) by.set(j.id_icims, j);
     return { read: total, us: total, items: [...by.values()].map(j => ({ company, id: j.id_icims, title: j.title, locations: [j.normalized_location, "United States"].filter(Boolean),
-      body: text([j.description, j.basic_qualifications, j.preferred_qualifications].join(" ")), posted: Date.parse(j.posted_date) || null, url: "https://www.amazon.jobs" + j.job_path })) };
+      body: text([j.description, j.basic_qualifications, j.preferred_qualifications].join(" ")), post: pieces([j.description, "<h3>Basic qualifications</h3>", j.basic_qualifications, "<h3>Preferred qualifications</h3>", j.preferred_qualifications].join("<br>")), posted: Date.parse(j.posted_date) || null, url: "https://www.amazon.jobs" + j.job_path })) };
   }
 };
 // Boards a visitor's browser can read directly. The others are read only by the daily check.
 export const LIVE = ["greenhouse", "ashby", "lever"];
 
+// Loads one posting straight from the employer's job board, as pieces. Returns null if it is no longer there.
+const boards = new Map();
+export async function livePost(j, g = u => get(u, 1)) {
+  const [kind, ...r] = j.source.split(":"), slug = r.join(":"), id = j.id.slice(j.company.length + 1);
+  const one = u => g(u).catch(e => { if (e.message === "Job board not found") return null; throw e; });
+  if (kind === "greenhouse") { const p = await one(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs/${id}`); return p && pieces(p.content); }
+  if (kind === "lever") { const p = await one(`https://api.lever.co/v0/postings/${slug}/${id}`); return p && [...pieces(p.description || p.descriptionPlain), ...(p.lists || []).flatMap(l => [["h", text(l.text)], ...pieces(l.content)]), ...pieces(p.additional || p.additionalPlain)]; }
+  if (kind !== "ashby") return null;
+  if (!boards.has(slug)) { const b = one(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(decodeURIComponent(slug))}`); boards.set(slug, b); b.catch(() => boards.delete(slug)); }
+  const p = (await boards.get(slug))?.jobs?.find(x => x.id === id && x.isListed !== false); return p ? pieces(p.descriptionHtml || p.descriptionPlain) : null;
+}
+
 // Reads one source. Returns how many jobs it lists and the ones that match.
 export async function readBoard(src, use = readers) {
   const r = await use[src.kind](src), source = src.kind + ":" + src.slug, skip = boilerplate(r.items.map(x => x.body));
-  const near = []; const jobs = r.items.map(x => { const j = shape(x, skip); if (!j && x.body) { const w = byWording(x.title, x.body, skip); if (w.points >= 1 && usLocation(x.locations) && !category(x.title, x.body)) near.push(`${x.company} | ${x.title} | ${w.found.join(", ")}`); } return j; }).filter(Boolean).map(j => ({ ...j, source }));
+  const near = []; const jobs = r.items.map(x => { const j = shape(x, skip); if (!j && x.body) { const w = byWording(x.title, x.body, skip); if (w.points >= 1 && usLocation(x.locations) && !category(x.title, x.body)) near.push(`${x.company} | ${x.title} | ${w.found.join(", ")}`); } return j && x.post?.length ? { ...j, post: x.post } : j; }).filter(Boolean).map(j => ({ ...j, source }));
   return { name: r.name, read: r.read, us: r.us, jobs, near };
 }
