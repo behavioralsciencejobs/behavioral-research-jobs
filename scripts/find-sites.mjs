@@ -17,5 +17,5 @@ const taken = new Set(list.filter(s => s[0] === "site").map(s => key(s[2])));
 found.sort((a, b) => a[0] < b[0] ? -1 : 1);
 for (const [h, n, read, t] of found) { if (taken.has(key(n))) { console.log("already covered", h, n); continue; } taken.add(key(n)); console.log("added", h, "|", n, "|", read, "jobs,", t, "worth opening"); list.push(["site", h, n]); }
 console.log(found.length, "career sites added. Not added:", JSON.stringify(why));
-for (const s of [["google", "google", "Google"], ["workable", "search", "Workable job search"], ["himalayas", "search", "Himalayas remote jobs"]]) if (!have.has(s[0] + ":" + s[1])) list.push(s);
+for (const s of [["google", "google", "Google"], ["himalayas", "search", "Himalayas remote jobs"]]) if (!have.has(s[0] + ":" + s[1])) list.push(s);
 await writeFile(at("sources.json"), "[\n" + list.map(s => "  " + JSON.stringify(s)).join(",\n") + "\n]\n");

@@ -112,14 +112,6 @@ export const siteReaders = {
     if (bad >= 4 && !items.length) throw Error("The site's job pages couldn't be read");
     return { read: r.read, us: null, items };
   },
-  // Open job search covering every employer that hires through Workable.
-  workable: async () => {
-    const by = new Map();
-    for (const q of ["behavioral science", "behavioral economics", "user researcher", "UX research", "consumer insights", "survey research", "decision scientist", "causal inference"]) { let tok = "";
-      for (let i = 0; i < 2; i++) { const d = JSON.parse(await fetchText(`https://jobs.workable.com/api/v1/jobs?query=${encodeURIComponent(q)}&location=United%20States${tok && "&pageToken=" + encodeURIComponent(tok)}`)); for (const j of d.jobs || []) by.set(j.id, j); await wait(5000); tok = d.nextPageToken; if (!tok) break; } }
-    const items = [...by.values()].map(j => ({ company: j.company?.title || j.company?.name || "Unnamed employer", id: j.id, title: j.title, locations: [].concat(j.locations || [], j.location ? (typeof j.location === "string" ? j.location : [j.location.city, j.location.subregion, j.location.countryName].filter(Boolean).join(", ")) : []).concat(/remote/i.test(j.workplace || "") ? ["Remote"] : []), body: text([j.description, j.requirementsSection, j.benefitsSection].filter(Boolean).join("<br>")), posted: j.created || j.updated, url: j.url || `https://jobs.workable.com/view/${j.id}` }));
-    return { read: items.length, us: null, items };
-  },
   // Open job API for remote roles; every listing links back to Himalayas, as its terms ask.
   himalayas: async () => {
     const by = new Map();

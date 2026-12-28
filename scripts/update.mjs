@@ -5,7 +5,7 @@ import { siteReaders, pages } from "./sites.mjs";
 
 const at = p => new URL("../" + p, import.meta.url), json = (p, d) => readFile(at(p), "utf8").then(JSON.parse).catch(() => d);
 const KEEP_DAYS = 3; // how long to keep a source's last known jobs if its feed fails
-const POOL = { greenhouse: 3, ashby: 3, lever: 1, amazon: 1, google: 1, workable: 1, himalayas: 1, site: 14 }; // boards read at once, per provider
+const POOL = { greenhouse: 3, ashby: 3, lever: 1, amazon: 1, google: 1, himalayas: 1, site: 14 }; // boards read at once, per provider
 
 const list = JSON.parse(await readFile(at("sources.json"), "utf8")), old = await json("site/jobs.json", { jobs: [], sources: [] }), oldWords = await json("site/words.json", {});
 pages.cache = await json("cache/pages.json", {});
