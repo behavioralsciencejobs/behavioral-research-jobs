@@ -3,7 +3,7 @@
 
 export const SIGNAL = { applied: 5, saved: 3, opened: 1, hidden: 3 }; // how much each action counts
 export const REASONS = { // a reason given for hiding points the lesson at the right details
-  "Too senior or junior": ["level", "exp"], "Wrong kind of work": ["type", "role", "lean", "title", "words"], "Wrong industry": ["industry"], "Not this company": ["company"], "Location or pay": ["place", "pay"], "Not about fit": []
+  "Not enough experience": ["exp"], "Too senior or junior": ["level", "exp"], "Wrong kind of work": ["type", "role", "lean", "title", "words"], "Wrong industry": ["industry"], "Not this company": ["company"], "Location or pay": ["place", "pay"], "Not about fit": []
 };
 const WEIGHT = { type: 1, role: 1, level: 1.4, exp: 1.1, title: 1.2, words: 1.2, industry: 0.8, lean: 0.7, company: 0.5, pay: 0.4, place: 0.4, phd: 0.3, sector: 0.3 };
 const PRIOR = 10;      // higher means more actions are needed before a preference counts fully
@@ -15,6 +15,13 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 const years = n => n <= 2 ? "up to 2 years" : n <= 4 ? "3 to 4 years" : n <= 6 ? "5 to 6 years" : "7 or more years";
 const pay = p => p[1] < 1e5 ? "Pay under $100K" : p[1] < 15e4 ? "Pay up to $100K-$150K" : p[1] < 2e5 ? "Pay up to $150K-$200K" : "Pay up to $200K or more";
+
+const BANDS = [1, 3, 5, 7].map(years), band = n => BANDS.indexOf(years(n));
+// "Not enough experience" is about the longest requirement, so it also counts against longer ones of the same kind.
+function tooMuch(j, expNames) {
+  const top = Math.max(...(j.exp || []).map(x => band(x.n)));
+  return [...new Set((j.exp || []).filter(x => band(x.n) === top).flatMap(x => x.t.flatMap(t => BANDS.slice(top).map(b => `${expNames[t] || t}: ${b}`))))].map(v => ["exp", v]);
+}
 
 // The details of a job that can be learned from: [group, value].
 export function details(j, expNames = []) {
@@ -43,8 +50,10 @@ export function learn(history, jobs, { expNames = [], wordsOf = () => "", ignore
   for (const h of [...history].sort((a, b) => a.ids[0] < b.ids[0] ? -1 : 1)) {
     const bad = h.action === "hidden", base = h.action === "opened" ? Math.min(2, 1 + 0.5 * ((h.times || 1) - 1)) : SIGNAL[h.action], why = REASONS[h.reason];
     if (!base || why && !why.length) continue;
-    const live = jobs.find(j => j.ids?.some(i => h.ids.includes(i)));
-    const e = { bad, w: g => base * (!bad || !why ? 1 : why.includes(g) ? 2 : 0.15), f: feats(live || h.job, live && jobWords.get(live).length ? jobWords.get(live) : h.words || []) };
+    const live = jobs.find(j => j.ids?.some(i => h.ids.includes(i))), short = bad && h.reason === "Not enough experience", long = short ? tooMuch(live || h.job, expNames) : [];
+    const about = short && !long.length ? ["level"] : why; // no years stated: the title's level is the best clue
+    const e = { bad, w: g => base * (!bad || !why ? 1 : about.includes(g) ? 2 : 0.15), f: feats(live || h.job, live && jobWords.get(live).length ? jobWords.get(live) : h.words || []) };
+    if (short) e.f = [...e.f.filter(x => x[0] !== "exp"), ...long];
     for (const g in WEIGHT) totals[bad ? "hide" : "like"][g] = (totals[bad ? "hide" : "like"][g] || 0) + e.w(g);
     for (const [g, v] of e.f) add(bad ? hide : like, g + "|" + v, e.w(g));
     h.ids.forEach(i => own.set(i, e)); items.push(e);
