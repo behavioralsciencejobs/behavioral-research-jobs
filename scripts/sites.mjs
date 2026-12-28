@@ -67,12 +67,16 @@ export function microdata(html) {
   const end = html.slice(i).search(/<footer|class="[^"]*(applylink|similar|footer)/i);
   return { title, description: html.slice(html.indexOf(">", i) + 1, end > 0 ? i + end : i + 30000), datePosted: at("datePosted"), jobLocation: { address: at("streetAddress") || { addressLocality: at("addressLocality") || text(inner("jobLocation") || ""), addressRegion: at("addressRegion"), addressCountry: at("addressCountry") } } };
 }
+// Two-letter country codes look like US states ("IN", "DE"), so spell countries out.
+const regions = new Intl.DisplayNames(["en"], { type: "region" }), country = c => { c = String(c || "").trim(); if (/^(us|usa|united states.*)$/i.test(c)) return "United States"; if (/^[A-Z]{2}$/.test(c)) try { return regions.of(c); } catch {} return c; };
+// "City, ST, US, 10036" is American; "City, CC, 81477" ends in a country code.
+const plainAddress = s => /\b(US|USA|United States)\b/.test(s) ? s : s.replace(/,\s*([A-Z]{2})(,\s*[\w -]*)?$/, (m, c) => ", " + country(c));
 export function fromPosting(p, url, company) {
-  const locs = [].concat(p.jobLocation || []).map(l => { const a = l?.address || {}, c = typeof a.addressCountry === "object" ? a.addressCountry?.name : a.addressCountry; return typeof a === "string" ? a : [a.addressLocality, a.addressRegion, /^(us|usa|united states.*)$/i.test(c || "") ? "United States" : c].filter(Boolean).join(", "); }).filter(Boolean);
+  const locs = [].concat(p.jobLocation || []).map(l => { const a = l?.address || {}, c = typeof a.addressCountry === "object" ? a.addressCountry?.name : a.addressCountry; return typeof a === "string" ? plainAddress(a) : [a.addressLocality, a.addressRegion, country(c)].filter(Boolean).join(", "); }).filter(Boolean);
   if (/TELECOMMUTE/i.test(p.jobLocationType || "")) locs.push("Remote");
   const v = p.baseSalary?.value, min = +(v?.minValue ?? v?.value), max = +(v?.maxValue ?? v?.value);
   if (p.validThrough && Date.parse(p.validThrough) < Date.now() - 864e5) return null;
-  return { company, id: String(p.identifier?.value || url.match(/\d{5,}/)?.[0] || url), title: text(p.title || ""), locations: locs, body: text([p.description, p.responsibilities, p.qualifications, p.experienceRequirements?.description || (typeof p.experienceRequirements === "string" ? p.experienceRequirements : "")].filter(x => typeof x === "string").join(" | ")),
+  return { company, id: String(p.identifier?.value || url.match(/\d{5,}/)?.[0] || url), title: text(p.title || "").replace(/^[\s|]+|[\s|]+$/g, ""), locations: locs, body: text([p.description, p.responsibilities, p.qualifications, p.experienceRequirements?.description || (typeof p.experienceRequirements === "string" ? p.experienceRequirements : "")].filter(x => typeof x === "string").join(" | ")),
     posted: Date.parse(p.datePosted) || null, url, payText: min >= 30000 && max >= min ? `$${min} - $${max}` : "" };
 }
 
@@ -112,7 +116,7 @@ export const siteReaders = {
   workable: async () => {
     const by = new Map();
     for (const q of ["behavioral science", "behavioral economics", "user researcher", "UX research", "consumer insights", "survey research", "decision scientist", "causal inference"]) { let tok = "";
-      for (let i = 0; i < 4; i++) { const d = JSON.parse(await fetchText(`https://jobs.workable.com/api/v1/jobs?query=${encodeURIComponent(q)}&location=United%20States${tok && "&pageToken=" + encodeURIComponent(tok)}`)); for (const j of d.jobs || []) by.set(j.id, j); await wait(700); tok = d.nextPageToken; if (!tok) break; } }
+      for (let i = 0; i < 2; i++) { const d = JSON.parse(await fetchText(`https://jobs.workable.com/api/v1/jobs?query=${encodeURIComponent(q)}&location=United%20States${tok && "&pageToken=" + encodeURIComponent(tok)}`)); for (const j of d.jobs || []) by.set(j.id, j); await wait(5000); tok = d.nextPageToken; if (!tok) break; } }
     const items = [...by.values()].map(j => ({ company: j.company?.title || j.company?.name || "Unnamed employer", id: j.id, title: j.title, locations: [].concat(j.locations || [], j.location ? (typeof j.location === "string" ? j.location : [j.location.city, j.location.subregion, j.location.countryName].filter(Boolean).join(", ")) : []).concat(/remote/i.test(j.workplace || "") ? ["Remote"] : []), body: text([j.description, j.requirementsSection, j.benefitsSection].filter(Boolean).join("<br>")), posted: j.created || j.updated, url: j.url || `https://jobs.workable.com/view/${j.id}` }));
     return { read: items.length, us: null, items };
   },
@@ -121,7 +125,7 @@ export const siteReaders = {
     const by = new Map();
     for (const q of ["behavioral scientist", "behavioral science", "user researcher", "UX researcher", "consumer insights", "survey research", "decision scientist", "research scientist human behavior"]) for (let p = 1; p <= 3; p++) {
       const d = JSON.parse(await fetchText(`https://himalayas.app/jobs/api/search?q=${encodeURIComponent(q)}&country=US&page=${p}`)); for (const j of d.jobs || []) by.set(j.guid || j.applicationLink, j); await wait(1000); if ((d.jobs || []).length < 20) break; }
-    const day = x => x ? new Date(x < 1e12 ? x * 1000 : x) : null, items = [...by.values()].filter(j => !(day(j.expiryDate) < Date.now())).map(j => ({ company: j.companyName, id: String(j.guid || j.applicationLink).split("/").slice(-1)[0] + "-" + (j.companySlug || ""), title: j.title, locations: [(j.locationRestrictions || []).some(x => /united states/i.test(x.name || x)) || !(j.locationRestrictions || []).length ? "United States" : "", "Remote"].filter(Boolean), body: text(j.description), posted: day(j.pubDate), url: j.guid || j.applicationLink,
+    const day = x => x ? new Date(x < 1e12 ? x * 1000 : x) : null, items = [...by.values()].filter(j => !/^(UX Woman|Lifelancer)$/i.test(j.companyName || "") && !(day(j.expiryDate) < Date.now())).map(j => ({ company: (j.companyName || "").replace(/ - Internal$/, ""), id: String(j.guid || j.applicationLink).split("/").slice(-1)[0] + "-" + (j.companySlug || ""), title: j.title, locations: [(j.locationRestrictions || []).some(x => /united states/i.test(x.name || x)) || !(j.locationRestrictions || []).length ? "United States" : "", "Remote"].filter(Boolean), body: text(j.description), posted: day(j.pubDate), url: j.guid || j.applicationLink,
       payText: j.currency === "USD" && /annual|year/i.test(j.salaryPeriod || "annual") && j.maxSalary ? `$${j.minSalary || j.maxSalary} - $${j.maxSalary}` : "" }));
     return { read: items.length, us: null, items };
   }

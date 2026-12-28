@@ -12,7 +12,7 @@ export function category(title, body = "") {
   if (/behaviou?ral (scien|research|insight|econom|design)|behaviou?r scien/.test(t)) return "Behavioral science";
   if (/decision scien/.test(t) && !/engineer/.test(t)) return "Decision science";
   if (/\bquant\w* research/.test(t) && (/market making|options|securities/.test(t) || !/user|ux|market|consumer|survey/.test(t) && !/user research|ux research|usability|mixed[- ]methods|survey (design|research|method)/.test(b))) return null;
-  if (/\b(user|ux|design|experience|product|player|mixed[- ]methods|quant\w*) research(er)?\b|\buxr\b/.test(t) && !/engineer|recruit/.test(t)) return "User research";
+  if (/\b(user|ux|design|experience|product|player|consumer|mixed[- ]methods|quant\w*) research(er)?\b|\buxr\b/.test(t) && !/engineer|recruit/.test(t)) return "User research";
   if (/survey (scien|method|research|statistic|design)|(research|scientist|statistic|methodolog)\w*\b.*\bsurvey|demograph|social scien|computational social|societal impact|people (scien|research|analytics)|human[- ](behavior|computer|ai)/.test(t) && !/engineer|recruit|land survey/.test(t)) return "Survey and social research";
   if (/(consumer|customer|market|audience) (insights?|research)|insights research/.test(t)) return "Consumer insights";
   if (/research scientist/.test(t) && !/machine learning|\bml\b|robot/.test(t) && /human behaviou?r|behaviou?ral scien|social scien|psycholog/.test(b)) return "Survey and social research";
@@ -122,10 +122,13 @@ export function boardFrom(link) {
 }
 
 export const OTHER_ROLES = "Other roles using behavioral science";
-const WORDING = [["behavioral science", 2, /behaviou?ral (sciences?|scientists?)\b/], ["behavioral economics", 2, /behaviou?ral econom/], ["behavioral insights or design", 2, /behaviou?ral (insights?|design|research)\b/], ["choice architecture", 2, /choice architecture|nudge (theory|unit)|behaviou?ral nudg/], ["judgment and decision-making", 2, /judge?ment and decision|decision[- ]making (research|science|psychology)|human decision[- ]making/],
+const WORDING = [["behavioral science", 2, /behaviou?ral (sciences?|scientists?)\b/], ["behavioral economics", 2, /behaviou?ral econom/], ["behavioral insights or design", 2, /behaviou?ral (insights?|design|research)\b/], ["choice architecture", 2, /choice architecture|nudge (theory|unit)|behaviou?ral nudg/], ["decision-making research", 2, /judge?ment and decision[- ]making (research|science|literature)|decision[- ]making (research|science|psychology)|human decision[- ]making/],
   ["behavior change", 1, /behaviou?r(al)?[- ]change|chang(e|ing) (user |customer |consumer |human |people's )?behaviou?r/], ["habit formation", 1, /habit[- ](formation|forming|building)/], ["social or cognitive psychology", 1, /\b(social|cognitive|consumer|experimental|behaviou?ral) psycholog/], ["human behavior", 1, /human behaviou?r/], ["field or behavioral experiments", 1, /field experiments?|behaviou?ral experiments?|randomi[sz]ed (controlled )?trials?/]];
-const NOT_THESE = /engineer|developer|technician|nurse|physician|therapist|counsel|clinical|behavior(al)? (health|analyst|therap|technician|interventionist|specialist)|\bbcba\b|teacher|professor|postdoc|recruiter|sourcer|sales|account (executive|manager)|customer (support|success)|\bintern(ship)?\b.*(software|legal)|trader|driver|expression of interest|talent (pool|community|network)/i;
-export const wording = body => { const b = body.toLowerCase(); return WORDING.filter(w => w[2].test(b)); };
+const NOT_THESE = /engineer|developer|technician|nurse|physician|therapist|counsel|clinical|behavior(al)? (health|analyst|therap|technician|interventionist|specialist)|\bbcba\b|teacher|professor|postdoc|recruiter|sourcer|sales|account (executive|manager)|customer (support|success)|\bintern(ship)?\b.*(software|legal)|trader|driver|ai train|tutor|apprentice|expression of interest|talent (pool|community|network)/i;
+// Lists of accepted degrees are left out: "a degree in psychology, behavioral science or similar" says little about the work.
+const DEGREE = /\bdegrees?\b|bachelor|master'?s|\bph\.?\s?d|\bmajor(s|ing)?\b|\bb\.?[as]\.?\b|\bm\.?[as]\.?\b|doctora/i;
+const RESEARCHY = /research|insight|strateg|scien|evaluat|experiment|\bimpact\b|user intelligence/i;
+export const wording = body => { const b = body.split(/\||(?<=[a-z)])\.\s/).filter(x => !DEGREE.test(x)).join(" . ").toLowerCase(); return WORDING.filter(w => w[2].test(b)); };
 // Phrases that appear in a large share of one employer's postings are company boilerplate, not part of the job.
 export function boilerplate(bodies) {
   const n = new Map(); if (bodies.length < 5) return new Set();
@@ -141,7 +144,7 @@ export function byWording(title, body, ignore = new Set()) {
 export function eligibility(body) {
   const out = [];
   for (const raw of body.split(/\||(?<![A-Z])\.\s+(?=[A-Z])|;\s/)) {
-    const x = raw.trim(), l = x.toLowerCase();
+    const x = raw.trim().replace(/^[-•*\s]+/, ""), l = x.toLowerCase();
     if (x.length < 12 || !/\bvisas?\b|h-?1b|work authori[sz]ation|(legally )?authori[sz]ed to work|right to work|immigration|u\.?s\.? (citizen|person)|citizenship|security clearance|export control|\bitar\b|sponsor(ship|ed|ing)?\b/.test(l)) continue;
     if (/without regard|regardless of|discriminat|equal[- ](opportunity|employment)|protected (class|status|veteran|characteristic)|national origin|sexual orientation|e-verify participant|right to work poster/.test(l)) continue;
     if (/sponsor/.test(l) && !/visa|immigration|work authori|employment|h-?1b|candidate|applicant|sponsorship (is|will|now|at)/.test(l)) continue;
@@ -173,7 +176,7 @@ export function experience(body) {
 }
 
 export function shape({ company, id, title, locations, body, posted, url, payText }, ignore) {
-  const w = category(title, body) ? null : byWording(title, body, ignore), cat = w ? (w.points >= 3 ? OTHER_ROLES : null) : category(title, body), location = usLocation(locations);
+  const w = category(title, body) ? null : byWording(title, body, ignore), cat = w ? (w.points >= 3 || w.points === 2 && RESEARCHY.test(title) ? OTHER_ROLES : null) : category(title, body), location = usLocation(locations);
   if (!cat || !location || !/^https:\/\//.test(url || "")) return null;
   return {
     id: company + ":" + id, company, title: title.trim(), level: level(title), category: cat, sector: sector(company, body), industry: industries(company, title, body), role: role(title), ...lean(title, body), location, url,
@@ -231,6 +234,6 @@ export const LIVE = ["greenhouse", "ashby", "lever"];
 // Reads one source. Returns how many jobs it lists and the ones that match.
 export async function readBoard(src, use = readers) {
   const r = await use[src.kind](src), source = src.kind + ":" + src.slug, skip = boilerplate(r.items.map(x => x.body));
-  const near = []; const jobs = r.items.map(x => { const j = shape(x, skip); if (!j && x.body) { const w = byWording(x.title, x.body, skip); if (w.points === 2 && usLocation(x.locations) && !category(x.title, x.body)) near.push(`${x.company} | ${x.title} | ${w.found.join(", ")}`); } return j; }).filter(Boolean).map(j => ({ ...j, source }));
+  const near = []; const jobs = r.items.map(x => { const j = shape(x, skip); if (!j && x.body) { const w = byWording(x.title, x.body, skip); if (w.points >= 1 && usLocation(x.locations) && !category(x.title, x.body)) near.push(`${x.company} | ${x.title} | ${w.found.join(", ")}`); } return j; }).filter(Boolean).map(j => ({ ...j, source }));
   return { name: r.name, read: r.read, us: r.us, jobs, near };
 }
