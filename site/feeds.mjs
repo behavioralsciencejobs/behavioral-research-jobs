@@ -86,10 +86,13 @@ const companyKey = c => plain(c).replace(/\b(inc|llc|ltd|corp|corporation|compan
 const titleKey = t => plain(t.replace(/[([](remote|hybrid|us|usa|united states)[^)\]]*[)\]]/gi, "").replace(/\s[-–—]\s(remote|hybrid)\s*$/i, "")).replace(/\bsr\b/g, "senior").replace(/\bjr\b/g, "junior");
 const urlKey = u => { try { const x = new URL(u), id = x.searchParams.get("gh_jid"); return id ? "gh" + id : (/greenhouse\.io$/.test(x.hostname) && x.pathname.match(/jobs\/(\d+)/)) ? "gh" + x.pathname.match(/jobs\/(\d+)/)[1] : x.hostname.replace(/^www\./, "") + x.pathname.replace(/\/(apply|application)?\/?$/, ""); } catch { return u; } };
 
+export const repostKey = j => companyKey(j.company) + "|" + titleKey(j.title) + "|" + (j.location || "").split("; ")[0].toLowerCase().slice(0, 40);
+
 // Combines listings that share a link, or a company and title. Every original link and ID is kept.
 export function dedupe(jobs) {
   const by = new Map(), out = [];
-  for (const j of [...jobs].sort((a, b) => a.id < b.id ? -1 : 1)) {
+  const agg = j => /^(workable|himalayas):/.test(j.source || "") ? 1 : 0; // prefer the employer's own listing
+  for (const j of [...jobs].sort((a, b) => agg(a) - agg(b) || (a.id < b.id ? -1 : 1))) {
     const keys = ["u" + urlKey(j.url), "t" + companyKey(j.company) + "|" + titleKey(j.title)], o = keys.map(k => by.get(k)).find(Boolean);
     if (!o) { const n = { ...j, ids: [j.id], links: [{ url: j.url, location: j.location }], sources: [j.source] }; out.push(n); keys.forEach(k => by.set(k, n)); continue; }
     keys.forEach(k => by.has(k) || by.set(k, o));
@@ -97,7 +100,7 @@ export function dedupe(jobs) {
     if (!o.sources.includes(j.source)) o.sources.push(j.source);
     if (!o.links.some(l => urlKey(l.url) === urlKey(j.url))) o.links.push({ url: j.url, location: j.location });
     o.location = [...new Set([...o.location.split("; "), ...j.location.split("; ")])].join("; ");
-    o.industry = [...new Set([...(o.industry || []), ...(j.industry || [])])].filter((x, i, l) => l.length === 1 || x !== "Industry not identified"); o.remote ||= j.remote; o.phd ||= j.phd; o.stale &&= j.stale;
+    o.industry = [...new Set([...(o.industry || []), ...(j.industry || [])])].filter((x, i, l) => l.length === 1 || x !== "Industry not identified"); o.remote ||= j.remote; o.phd ||= j.phd; o.stale &&= j.stale; o.repost ||= j.repost; if (!o.visa?.length) o.visa = j.visa;
     if (j.pay) o.pay = o.pay ? [Math.min(o.pay[0], j.pay[0]), Math.max(o.pay[1], j.pay[1])] : j.pay;
     if ((j.posted || "") > (o.posted || "")) o.posted = j.posted;
     if (j.firstSeen && (!o.firstSeen || j.firstSeen < o.firstSeen)) o.firstSeen = j.firstSeen;
@@ -116,6 +119,36 @@ export function boardFrom(link) {
   if (h === "jobs.lever.co") return ok("lever", p[0]);
   if (h === "api.lever.co") return ok("lever", p[2]);
   return null;
+}
+
+export const OTHER_ROLES = "Other roles using behavioral science";
+const WORDING = [["behavioral science", 2, /behaviou?ral (sciences?|scientists?)\b/], ["behavioral economics", 2, /behaviou?ral econom/], ["behavioral insights or design", 2, /behaviou?ral (insights?|design|research)\b/], ["choice architecture", 2, /choice architecture|nudge (theory|unit)|behaviou?ral nudg/], ["judgment and decision-making", 2, /judge?ment and decision|decision[- ]making (research|science|psychology)|human decision[- ]making/],
+  ["behavior change", 1, /behaviou?r(al)?[- ]change|chang(e|ing) (user |customer |consumer |human |people's )?behaviou?r/], ["habit formation", 1, /habit[- ](formation|forming|building)/], ["social or cognitive psychology", 1, /\b(social|cognitive|consumer|experimental|behaviou?ral) psycholog/], ["human behavior", 1, /human behaviou?r/], ["field or behavioral experiments", 1, /field experiments?|behaviou?ral experiments?|randomi[sz]ed (controlled )?trials?/]];
+const NOT_THESE = /engineer|developer|technician|nurse|physician|therapist|counsel|clinical|behavior(al)? (health|analyst|therap|technician|interventionist|specialist)|\bbcba\b|teacher|professor|postdoc|recruiter|sourcer|sales|account (executive|manager)|customer (support|success)|\bintern(ship)?\b.*(software|legal)|trader|driver|expression of interest|talent (pool|community|network)/i;
+export const wording = body => { const b = body.toLowerCase(); return WORDING.filter(w => w[2].test(b)); };
+// Phrases that appear in a large share of one employer's postings are company boilerplate, not part of the job.
+export function boilerplate(bodies) {
+  const n = new Map(); if (bodies.length < 5) return new Set();
+  for (const b of bodies) for (const w of wording(b)) n.set(w[0], (n.get(w[0]) || 0) + 1);
+  return new Set([...n].filter(x => x[1] >= 3 && x[1] / bodies.length > 0.25).map(x => x[0]));
+}
+export function byWording(title, body, ignore = new Set()) {
+  if (NOT_THESE.test(title) || /applied behaviou?r analysis|\bbcba\b/i.test(body)) return { points: 0, found: [] };
+  const f = wording(body).filter(w => !ignore.has(w[0])); return { points: f.reduce((a, w) => a + w[1], 0), found: f.map(w => w[0]) };
+}
+
+// What the posting itself says about visas, sponsorship or work eligibility, word for word. Equal-opportunity boilerplate is skipped.
+export function eligibility(body) {
+  const out = [];
+  for (const raw of body.split(/\||(?<![A-Z])\.\s+(?=[A-Z])|;\s/)) {
+    const x = raw.trim(), l = x.toLowerCase();
+    if (x.length < 12 || !/\bvisas?\b|h-?1b|work authori[sz]ation|(legally )?authori[sz]ed to work|right to work|immigration|u\.?s\.? (citizen|person)|citizenship|security clearance|export control|\bitar\b|sponsor(ship|ed|ing)?\b/.test(l)) continue;
+    if (/without regard|regardless of|discriminat|equal[- ](opportunity|employment)|protected (class|status|veteran|characteristic)|national origin|sexual orientation|e-verify participant|right to work poster/.test(l)) continue;
+    if (/sponsor/.test(l) && !/visa|immigration|work authori|employment|h-?1b|candidate|applicant|sponsorship (is|will|now|at)/.test(l)) continue;
+    if (/\bvisa\b/.test(l) && /mastercard|visa inc|visa card/.test(l)) continue;
+    out.push(x.length > 230 ? x.slice(0, 227).replace(/\s\S*$/, "") + "…" : x); if (out.length === 2) break;
+  }
+  return out;
 }
 
 export const EXPERIENCE = ["User or UX research", "Market research or consumer insights", "Data science or analytics", "Machine learning or engineering", "People analytics or HR", "Behavioral or social science", "Research in general", "Managing people or projects", "Another field", "Not specified", "Statistics or quantitative methods"];
@@ -139,13 +172,13 @@ export function experience(body) {
   return [...by.values()].sort((a, b) => b.n - a.n);
 }
 
-export function shape({ company, id, title, locations, body, posted, url, payText }) {
-  const cat = category(title, body), location = usLocation(locations);
+export function shape({ company, id, title, locations, body, posted, url, payText }, ignore) {
+  const w = category(title, body) ? null : byWording(title, body, ignore), cat = w ? (w.points >= 3 ? OTHER_ROLES : null) : category(title, body), location = usLocation(locations);
   if (!cat || !location || !/^https:\/\//.test(url || "")) return null;
   return {
     id: company + ":" + id, company, title: title.trim(), level: level(title), category: cat, sector: sector(company, body), industry: industries(company, title, body), role: role(title), ...lean(title, body), location, url,
     remote: /remote/i.test(locations.join(" ")), pay: pay(payText || "") || pay(body), years: years(body), exp: experience(body),
-    phd: /\bph\.? ?d\b|doctora/i.test(body),
+    visa: eligibility(body), ...(w ? { uses: w.found } : {}), phd: /\bph\.? ?d\b|doctora/i.test(body),
     posted: posted ? new Date(posted).toISOString().slice(0, 10) : null,
     words: [...new Set(body.toLowerCase().match(/[a-z][a-z-]{3,}/g) || [])].join(" ")
   };
@@ -161,30 +194,26 @@ async function get(url) {
   }
 }
 
-// Only titles that could match are read in full, to keep requests low.
-export const maybe = t => /scien|research|insight|behavio|survey|demograph|causal|people analytics|\bux/i.test(t);
+// Titles worth opening when a site has to be read one page at a time.
+export const maybe = t => /scien|research|insight|behavio|survey|demograph|causal|people analytics|\bux|psycholog|experiment/i.test(t);
 const SEARCHES = ["behavioral science", "user researcher", "UX researcher", "research scientist", "consumer insights", "survey research", "causal inference"];
 
 // Each reader returns how many jobs the board lists, how many look US-based, and the possible matches in full.
 export const readers = {
   greenhouse: async ({ company, slug }, g = get) => {
-    const base = `https://boards-api.greenhouse.io/v1/boards/${slug}/jobs`, list = (await g(base)).jobs || [];
-    const pick = list.filter(j => maybe(j.title) && usLocation([j.location?.name]));
-    let full = [];
-    if (pick.length > 8) { const ids = new Set(pick.map(j => j.id)); full = (await g(base + "?content=true")).jobs.filter(j => ids.has(j.id)); }
-    else for (const j of pick) full.push(await g(`${base}/${j.id}`));
-    return { name: list[0]?.company_name, read: list.length, us: list.filter(j => usLocation([j.location?.name])).length, items: full.map(j => ({
+    const list = (await g(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?content=true`)).jobs || [], us = list.filter(j => usLocation([j.location?.name]));
+    return { name: list[0]?.company_name, read: list.length, us: us.length, items: us.map(j => ({
       company, id: j.id, title: j.title, locations: [j.location?.name], body: text(j.content), posted: j.first_published || j.updated_at, url: j.absolute_url })) };
   },
   ashby: async ({ company, slug }, g = get) => {
     const list = ((await g(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(decodeURIComponent(slug))}?includeCompensation=true`)).jobs || []).filter(j => j.isListed !== false);
     const loc = j => [j.location, j.address?.postalAddress?.addressCountry === "United States" ? "United States" : null, ...(j.secondaryLocations || []).map(l => l.location)].filter(Boolean);
-    return { read: list.length, us: list.filter(j => usLocation(loc(j))).length, items: list.filter(j => maybe(j.title)).map(j => ({
+    return { read: list.length, us: list.filter(j => usLocation(loc(j))).length, items: list.filter(j => usLocation(loc(j))).map(j => ({
       company, id: j.id, title: j.title, locations: loc(j), body: text(j.descriptionPlain || j.descriptionHtml), posted: j.publishedAt, url: j.jobUrl, payText: j.compensation?.compensationTierSummary || "" })) };
   },
   lever: async ({ company, slug }, g = get) => {
     const list = await g(`https://api.lever.co/v0/postings/${slug}?mode=json`), loc = j => [...(j.categories?.allLocations?.length ? j.categories.allLocations : [j.categories?.location]), j.country === "US" ? "United States" : null].filter(Boolean);
-    return { read: list.length, us: list.filter(j => usLocation(loc(j))).length, items: list.filter(j => maybe(j.text)).map(j => ({
+    return { read: list.length, us: list.filter(j => usLocation(loc(j))).length, items: list.filter(j => usLocation(loc(j))).map(j => ({
       company, id: j.id, title: j.text, locations: loc(j), body: text([j.descriptionPlain, ...(j.lists || []).map(l => l.text + " " + l.content), j.additionalPlain].join(" ")), posted: j.createdAt, url: j.hostedUrl,
       payText: j.salaryRange?.currency === "USD" && /year/.test(j.salaryRange.interval || "") ? `$${j.salaryRange.min} - $${j.salaryRange.max}` : "" })) };
   },
@@ -199,8 +228,9 @@ export const readers = {
 // Boards a visitor's browser can read directly. The others are read only by the daily check.
 export const LIVE = ["greenhouse", "ashby", "lever"];
 
-// Reads one board. Returns how many jobs it lists and the ones that match.
-export async function readBoard(src) {
-  const r = await readers[src.kind](src), source = src.kind + ":" + src.slug;
-  return { name: r.name, read: r.read, us: r.us, jobs: r.items.map(shape).filter(Boolean).map(j => ({ ...j, source })) };
+// Reads one source. Returns how many jobs it lists and the ones that match.
+export async function readBoard(src, use = readers) {
+  const r = await use[src.kind](src), source = src.kind + ":" + src.slug, skip = boilerplate(r.items.map(x => x.body));
+  const near = []; const jobs = r.items.map(x => { const j = shape(x, skip); if (!j && x.body) { const w = byWording(x.title, x.body, skip); if (w.points === 2 && usLocation(x.locations) && !category(x.title, x.body)) near.push(`${x.company} | ${x.title} | ${w.found.join(", ")}`); } return j; }).filter(Boolean).map(j => ({ ...j, source }));
+  return { name: r.name, read: r.read, us: r.us, jobs, near };
 }

@@ -8,18 +8,20 @@ concurrency: { group: update, cancel-in-progress: false }
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - uses: actions/cache@v4
+        with: { path: cache, key: "pages-${{ github.run_id }}", restore-keys: pages- }
       - run: node scripts/update.mjs
       - name: Save the list
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/jobs.json
+          git add site/jobs.json data/ledger.json
           git diff --cached --quiet || git commit -m "Update job list"
           for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done; exit 1
       - uses: actions/upload-pages-artifact@v3
