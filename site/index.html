@@ -25,11 +25,13 @@ summary{cursor:pointer;font-weight:600;min-height:44px;padding:9px 0}#filt>summa
 .ok{color:light-dark(#0b6b50,#6fd6b3);font-weight:600}.bad{color:light-dark(#b3261e,#ff8a80);font-weight:600}.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 @media(max-width:700px){#add{grid-template-columns:1fr}thead{display:none}tr{display:grid;grid-template-columns:1fr 1fr;padding:12px 0;border-bottom:1px solid var(--line)}td{border:0;padding:2px 0}td:first-child,td:nth-child(2),td:last-child{grid-column:1/-1}td:nth-child(3)::before{content:"Read: "}td:nth-child(4)::before{content:"Matches: "}td:nth-child(5)::before{content:"Last read: "}td:nth-child(5){grid-column:1/-1}}
 .post{background:var(--soft);border-radius:10px;padding:18px 20px;margin-top:12px;overflow-wrap:anywhere}.post>*{max-width:70ch}.post h3{font-size:17px;line-height:1.35;margin:20px 0 6px}.post h3:first-child{margin-top:0}.post p{margin:0 0 10px}.post ul{margin:0 0 12px;padding-left:20px}.post li{margin:4px 0}.post .act{border-top:1px solid var(--line);padding-top:14px;margin-top:16px;align-items:center}
+#ss{margin-bottom:18px}#ss .bar{margin:8px 0 0}#sslist h2{font-size:15px;margin:0 0 6px}#sslist ul{list-style:none;margin:0;padding:0}#sslist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-bottom:6px}#sslist li button{min-height:44px;padding:6px 12px;font-size:15px;text-align:left;overflow-wrap:anywhere}#sslist li span{display:block;font-weight:400;font-size:13px}#ssform label{font-weight:600;font-size:15px}
 </style></head><body>
 <header><div class="in"><h1>Behavioral Research Jobs</h1><p>US roles in behavioral science, user research, survey research, consumer insights and experimentation, read daily from employers' own job feeds and career sites.</p></div></header>
 <div class="in modes" role="group" aria-label="How to browse"><button id="m-match">Best matches</button><button id="m-filter">Filters</button><span class="mute" id="modetext"></span></div>
 <div class="in wrap" id="wrap">
 <details id="filt" open><summary>Filters</summary><aside>
+<section id="ss" aria-label="Saved searches"><div id="sslist"></div><div class="bar"><button id="ssnew" type="button">Save this search</button><button id="ssupd" type="button" hidden></button></div><form id="ssform" hidden><label>Name for this search<input id="ssname" required maxlength="50" autocomplete="off"></label><div class="bar"><button>Save</button><button type="button" id="sscancel">Cancel</button></div></form></section>
 <label>Search<input id="q" type="search" placeholder="Title, company or city"></label>
 <details class="fs" open><summary>Type of work</summary><div id="cats"></div></details>
 <details class="fs" open><summary>Role in job title</summary><div id="roles"></div></details>
@@ -45,7 +47,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;padding:9px 0}#filt>summa
 <label>Hide companies<input id="nocos" placeholder="Separate with commas"></label>
 <label>Hide jobs that mention<input id="nowords" placeholder="Words, separated by commas"></label>
 <button id="clear">Clear filters</button>
-<p class="mute">Filters, saved jobs, application notes, the jobs you read or open and sources you add stay in this browser. They aren't sent anywhere.</p>
+<p class="mute">Filters, saved searches, saved jobs, application notes, the jobs you read or open and sources you add stay in this browser. They aren't sent anywhere.</p>
 </aside></details>
 <main><p class="mute bar" id="age" hidden><span id="agetext" role="status"></span><button id="refresh" hidden>Refresh</button></p><p id="due" hidden><span id="duetext"></span> <button class="src" id="dueopen">See them</button></p><div class="tabs" id="tabs"></div>
 <div class="bar" id="sortbar"><label class="c"><input type="checkbox" id="outside">Only jobs my filters would leave out</label><button id="rerank" hidden>Update order</button></div>
@@ -64,8 +66,8 @@ import{readBoard,dedupe,boardFrom,LEVELS,SECTORS,LEANS,ROLES,EXPERIENCE,EXPERIEN
 const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const CATS=["Behavioral science","Decision science","User research","Survey and social research","Consumer insights","Experimentation",OTHER_ROLES],IDS=["q","remote","phd","pay","years","days","nocos","nowords"];
-let words={},gotWords=null;const needWords=()=>{if((split(F.nowords).length||byMatch())&&!gotWords)gotWords=fetch("words.json",{cache:"no-cache"}).then(r=>r.json()).then(d=>{words=d;reorder();draw()}).catch(()=>{gotWords=null})};
-let F=load("filters",{}),S=load("status",{}),off=new Set(load("sourcesOff",[])),mine=load("mySources",[]),daily=[],raw=[],live=new Map(),jobs=[],combined=0,loaded=false,tab="open",cap=40;
+let words={},gotWords=null;const needWords=()=>{if((split(F.nowords).length||Q.some(x=>split(x.f.nowords).length)||byMatch())&&!gotWords)gotWords=fetch("words.json",{cache:"no-cache"}).then(r=>r.json()).then(d=>{words=d;reorder();draw()}).catch(()=>{gotWords=null})};
+let Q=load("searches",[]),qOn=load("searchOn",null),F=load("filters",{}),S=load("status",{}),off=new Set(load("sourcesOff",[])),mine=load("mySources",[]),daily=[],raw=[],live=new Map(),jobs=[],combined=0,loaded=false,tab="open",cap=40;
 const since=load("lastVisit",0),busy=new Set();
 F.lv??=[...(F.nosenior?LEVELS.slice(LEVELS.indexOf("Senior")):[]),...(F.nointern?["Intern"]:[])];
 if(F.lv.includes("Entry level, junior or associate"))F.lv.push("Entry level or junior","Associate");
@@ -79,9 +81,24 @@ boxes(CATS,"cat","cats",F.off);boxes(LEVELS,"lev","levels",F.lv);boxes(SECTORS,"
 for(const w of["cats","roles","leans","levels","inds","sectors"]){const p=el("p",null,"pick");for(const[t,v]of[["All",true],["None",false]]){const b=el("button",t,"src");b.type="button";b.setAttribute("aria-label",t+": "+$(w).parentNode.querySelector("summary").textContent);b.onclick=()=>{$(w).querySelectorAll("input").forEach(x=>x.checked=v);read()};p.append(b)}$(w).before(p)}
 for(const o of $("pay").options)if(+(o.value=o.value))o.textContent="$"+(+o.value).toLocaleString("en-US");
 const put=()=>IDS.forEach(i=>{const e=$(i);if(e.type==="checkbox")e.checked=!!F[i];else e.value=F[i]??(i==="pay"?"0":"")});put();
-const read=()=>{F={off:CATS.filter((c,i)=>!$("cat"+i).checked),lv:LEVELS.filter((c,i)=>!$("lev"+i).checked),sc:SECTORS.filter((c,i)=>!$("sec"+i).checked),ln:LEANS.filter((c,i)=>!$("lean"+i).checked),rl:ROLES.filter((c,i)=>!$("role"+i).checked),inOff:INDUSTRIES.filter((x,i)=>!$("ind"+i).checked),xpSplit:1,xp:Object.fromEntries(EXPERIENCE.map((x,i)=>[i,$("xp"+i).value]).filter(x=>x[1]!==""))};IDS.forEach(i=>F[i]=$(i).type==="checkbox"?$(i).checked:$(i).value);save("filters",F);cap=40;needWords();draw()};
+const grab=()=>{const F={off:CATS.filter((c,i)=>!$("cat"+i).checked),lv:LEVELS.filter((c,i)=>!$("lev"+i).checked),sc:SECTORS.filter((c,i)=>!$("sec"+i).checked),ln:LEANS.filter((c,i)=>!$("lean"+i).checked),rl:ROLES.filter((c,i)=>!$("role"+i).checked),inOff:INDUSTRIES.filter((x,i)=>!$("ind"+i).checked),xpSplit:1,xp:Object.fromEntries(EXPERIENCE.map((x,i)=>[i,$("xp"+i).value]).filter(x=>x[1]!==""))};IDS.forEach(i=>F[i]=$(i).type==="checkbox"?$(i).checked:$(i).value);return F};
+const read=()=>{F=grab();save("filters",F);cap=40;needWords();draw()};
 const split=s=>(s||"").toLowerCase().split(",").map(x=>x.trim()).filter(Boolean),isNew=j=>since&&Date.parse(j.firstSeen)>since,st=j=>(j.ids||[j.id]).map(i=>S[i]).find(Boolean);
 const key=s=>s.kind+":"+s.slug;
+// ---- Saved searches: named copies of the filters, kept in this browser. ----
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function useFilters(f){for(const[names,pre,un]of[[CATS,"cat",f.off],[LEVELS,"lev",f.lv],[SECTORS,"sec",f.sc],[LEANS,"lean",f.ln],[ROLES,"role",f.rl],[INDUSTRIES,"ind",f.inOff]])names.forEach((c,i)=>$(pre+i).checked=!(un||[]).includes(c));EXPERIENCE.forEach((x,i)=>$("xp"+i).value=f.xp?.[i]??"");F=f;put();read()}
+const keepQ=()=>{save("searchOn",qOn);if(!save("searches",Q))toast("This browser's storage is full, so the search wasn't saved.",[["OK",()=>$("toast").hidden=true]])};
+const matching=f=>{const was=F;F=f;try{return jobs.filter(j=>!st(j)&&pass(j))}finally{F=was}};
+function searches(){const now=grab(),on=Q.find(x=>x.id===qOn);$("sslist").replaceChildren();if(Q.length){const u=el("ul");for(const x of Q){const li=el("li"),b=el("button",x.name),d=el("button","Delete"),hit=loaded?matching(x.f):[],n=hit.filter(isNew).length;
+  if(loaded)b.append(el("span",`${hit.length} ${hit.length===1?"job":"jobs"}${n?`, ${n} new`:""}`));b.setAttribute("aria-pressed",x===on&&same(x.f,now));b.onclick=()=>{qOn=x.id;keepQ();if(tab!=="new")tab="open";useFilters(structuredClone(x.f))};
+  d.setAttribute("aria-label","Delete saved search "+x.name);d.onclick=()=>{const i=Q.indexOf(x);Q=Q.filter(y=>y!==x);keepQ();searches();toast(`Deleted the saved search ${x.name}.`,[["Undo",()=>{Q.splice(i,0,x);keepQ();searches();$("toast").hidden=true}]])};li.append(b,d);u.append(li)}$("sslist").append(el("h2","Saved searches"),u)}
+ $("ssupd").hidden=!on||same(on.f,now)||!$("ssform").hidden;if(on)$("ssupd").textContent=`Update ${on.name}`;$("ssnew").hidden=!$("ssform").hidden||Q.some(x=>same(x.f,now))}
+const naming=v=>{$("ssform").hidden=!v;searches();if(v){$("ssname").value="";$("ssname").focus()}else if(!$("ssnew").hidden)$("ssnew").focus()};
+$("ssnew").onclick=()=>naming(true);$("sscancel").onclick=()=>naming(false);$("ssname").addEventListener("input",e=>{e.stopPropagation();e.target.setCustomValidity("")});
+$("ssupd").onclick=()=>{const x=Q.find(x=>x.id===qOn);if(x){x.f=grab();keepQ();searches()}};
+$("ssform").onsubmit=e=>{e.preventDefault();const i=$("ssname"),name=i.value.trim();if(!name)return;if(Q.some(x=>x.name.toLowerCase()===name.toLowerCase())){i.setCustomValidity("You already have a saved search with this name.");return void i.reportValidity()}
+ qOn="q"+Date.now();Q.push({id:qOn,name,f:grab()});keepQ();naming(false)};
 // ---- Ranking. Jobs opened are kept in O; saved, applied and hidden jobs are already in S. ----
 let O=load("opened",{}),R=load("read",{}),ignored=load("rankIgnore",[]),mode=load("mode",null),model=null,order=new Map(),dirty=false;
 const ENOUGH=3,wordsOf=j=>j.words||(j.ids||[j.id]).map(i=>words[i]).find(Boolean)||"",slim=j=>{const{words,why,links,gone,stale,...k}=j;return k};
@@ -155,7 +172,7 @@ const when=d=>d?new Date(d).toLocaleString([], {month:"short",day:"numeric",hour
 function tabsUI(A=all()){const n=daily.length+mine.length,due=dues();$("tabs").replaceChildren(...[...Object.entries(T).map(([k,[n,f]])=>[k,`${n} (${A.filter(f).length}${k==="applied"&&due?`, ${due} due`:""})`]),["sources",`Sources (${n})`]].map(([k,t])=>{const b=el("button",t);b.setAttribute("aria-pressed",k===tab);b.onclick=()=>{tab=k;cap=40;scap=60;if(dirty)reorder();draw()};return b}))}
 const appliedOrder=(a,b)=>{const x=st(a),y=st(b),r=z=>isDue(z)?0:done(z)?2:1;return r(x)-r(y)||(x.track?.next||"9").localeCompare(y.track?.next||"9")||(y.track?.on||"").localeCompare(x.track?.on||"")};
 function draw(){const A=all(),L=A.filter((T[tab]||T.open)[1]).sort((a,b)=>(byMatch()&&model?.actions?(order.get(a.id)?.i??1e9)-(order.get(b.id)?.i??1e9):(a.category==="Experimentation")-(b.category==="Experimentation"))||(b.posted||"").localeCompare(a.posted||"")),src=tab==="sources";if(tab==="applied")L.sort(appliedOrder);
- tabsUI(A);$("sortbar").hidden=$("learned").hidden=src||!byMatch();tools();
+ tabsUI(A);if(!byMatch())searches();$("sortbar").hidden=$("learned").hidden=src||!byMatch();tools();
  $("srcs").hidden=!src;$("list").hidden=$("count").hidden=src;if(src){$("more").hidden=true;return rows()}
  $("count").textContent=L.length?`${L.length} ${L.length===1?"job":"jobs"}${tab==="applied"?", follow-ups due first":byMatch()?", "+(model?.actions?"best match first":"newest first until you've opened, saved or hidden some"):", newest first, with experimentation roles last"}.`+(combined&&tab==="open"?` ${combined} duplicate ${combined===1?"listing":"listings"} combined.`:""):!loaded?"Loading jobs…":jobs.length?(tab==="open"?(byMatch()?"No jobs left out by your filters.":"No jobs match these filters. Try loosening one, or switch to Best matches."):tab==="new"?"Nothing new since your last visit.":"Nothing here yet."):"No jobs from the sources you have turned on.";
  $("list").replaceChildren(...L.slice(0,cap).map(j=>{const a=el("article"),h=el("h2"),c=st(j)?.s;h.append(track(link(j.url,j.title),j));if(isNew(j))h.append(el("span","New","new"));
