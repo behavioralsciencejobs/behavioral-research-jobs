@@ -113,6 +113,24 @@ export const siteReaders = {
     if (bad >= 4 && !items.length) throw Error("The site's job pages couldn't be read");
     return { read: r.read, us: null, items };
   },
+  // Meta's job pages don't name the job in their address, so the title filter above would find none of them. These are read by how recently the sitemap changed them, a few at a time, and only the title, place, date and link are kept, not the description.
+  meta: async ({ company, slug }) => {
+    const r = await siteJobs(slug), now = Date.now(), items = [], keep = j => j && (({ post, ...rest }) => rest)(j);
+    const recent = [...r.pages].filter(([u, d]) => d && now - Date.parse(d) < 30 * 864e5 && r.rb.ok(u)).sort((a, b) => (a[1] < b[1] ? 1 : -1)).map(([u]) => u);
+    let opened = 0, bad = 0;
+    for (const u of recent) {
+      let c = pages.cache[u];
+      if (!c || now - c.at > 14 * 864e5) {
+        if (opened >= 60 || bad >= 4) { if (c?.item) items.push(c.item); continue; }
+        opened++; await wait(r.gap);
+        try { const h = await fetchText(u, 1), p = posting(h) || microdata(h); c = pages.cache[u] = { at: now, item: keep(p ? fromPosting(p, u, company) : null) }; if (!p) bad++; else bad = 0; }
+        catch (e) { if (e.status === 404 || e.status === 410) c = pages.cache[u] = { at: now, item: null }; else { bad++; if (e.status === 403 || e.status === 429) bad = 4; } }
+      }
+      if (c?.item) items.push({ ...c.item, company });
+    }
+    if (bad >= 4 && !items.length) throw Error("Meta's job pages couldn't be read");
+    return { read: r.read, us: null, items };
+  },
   // Open job API for remote roles; every listing links back to Himalayas, as its terms ask.
   himalayas: async () => {
     const by = new Map();
