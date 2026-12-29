@@ -74,6 +74,23 @@ const LEVEL_RULES = [["Intern", /\bintern(ship)?\b/], ["Director or above", /\b(
 // Read from the job title only. Years of experience are a separate field.
 export const level = title => LEVEL_RULES.find(([, r]) => r.test(title.toLowerCase()))?.[0] || "No level in title";
 
+export const EMPLOYMENT = ["Full-time", "Part-time", "Contract or temporary", "Internship", "Not stated"];
+// Full-time, contract and so on: the title first, then what the job board says, then plain statements in the posting. A job can be two, such as a full-time contract.
+export function employment(title, body = "", stated = "") {
+  const t = title.toLowerCase(), b = body.toLowerCase(), s = [].concat(stated || []).join(" ").toLowerCase().replace(/[_-]+/g, " "), out = new Set();
+  if (/\bintern(ship)?\b|\bco-?op\b/.test(t) || /\bintern(ship)?\b/.test(s)) out.add(EMPLOYMENT[3]);
+  if (/part[- ]time/.test(t) || /part ?time/.test(s)) out.add(EMPLOYMENT[1]);
+  if (/\b(contract(or)?|temporary|temp|fixed[- ]term|freelance|1099)\b(?! (management|manager|analyst|specialist|negotiat))/.test(t) || /\bcontract|temporary|fixed term|freelance|per diem/.test(s)) out.add(EMPLOYMENT[2]);
+  if (/full[- ]time/.test(t) || /full ?time|\bpermanent|\bregular\b/.test(s)) out.add(EMPLOYMENT[0]);
+  const said = w => new RegExp(`(this is an? |(role|position|opportunity) is (an? )?|(employment|job|position|time|worker) (type|status)\\W{1,4})([\\w$-]+ ){0,3}?(${w})`).test(b);
+  if (!out.size || out.size === 1 && out.has(EMPLOYMENT[0]) && !s) {
+    if (said("contract(?!ual)|temporary|fixed[- ]term|freelance") || /\b\d{1,2}[- ]months? (contract|assignment|fixed[- ]term|temporary)|\b(w-?2|1099) contract\b/.test(b)) out.add(EMPLOYMENT[2]);
+    if (said("part[- ]time")) out.add(EMPLOYMENT[1]);
+    if (said("full[- ]time|permanent") || !out.size && /full[- ]time[ ,]+(permanent |exempt |salaried |regular |on-?site |remote |hybrid )*(role|position|opportunity|job|hire)\b|regular,? full[- ]time/.test(b)) out.add(EMPLOYMENT[0]);
+  }
+  return out.size ? EMPLOYMENT.filter(x => out.has(x)) : [EMPLOYMENT[4]];
+}
+
 export const SECTORS = ["Consulting, agency or staffing", "Government contractor or agency", "Nonprofit", "Other companies"];
 // What kind of organization it is, guessed from its name and the wording of the posting. Industry is separate.
 export function sector(company, body = "") {
@@ -124,7 +141,7 @@ export function dedupe(jobs) {
     if (!o.sources.includes(j.source)) o.sources.push(j.source);
     if (!o.links.some(l => urlKey(l.url) === urlKey(j.url))) o.links.push({ url: j.url, location: j.location });
     o.location = [...new Set([...o.location.split("; "), ...j.location.split("; ")])].join("; ");
-    o.industry = [...new Set([...(o.industry || []), ...(j.industry || [])])].filter((x, i, l) => l.length === 1 || x !== "Industry not identified"); o.remote ||= j.remote; o.phd ||= j.phd; o.stale &&= j.stale; o.repost ||= j.repost; if (!o.visa?.length) o.visa = j.visa;
+    o.industry = [...new Set([...(o.industry || []), ...(j.industry || [])])].filter((x, i, l) => l.length === 1 || x !== "Industry not identified"); o.work = [...new Set([...(o.work || []), ...(j.work || [])])].filter((x, i, l) => l.length === 1 || x !== "Not stated"); o.remote ||= j.remote; o.phd ||= j.phd; o.stale &&= j.stale; o.repost ||= j.repost; if (!o.visa?.length) o.visa = j.visa;
     if (j.pay) o.pay = o.pay ? [Math.min(o.pay[0], j.pay[0]), Math.max(o.pay[1], j.pay[1])] : j.pay;
     if ((j.posted || "") > (o.posted || "")) o.posted = j.posted;
     if (j.firstSeen && (!o.firstSeen || j.firstSeen < o.firstSeen)) o.firstSeen = j.firstSeen;
@@ -199,11 +216,11 @@ export function experience(body) {
   return [...by.values()].sort((a, b) => b.n - a.n);
 }
 
-export function shape({ company, id, title, locations, body, posted, url, payText }, ignore) {
+export function shape({ company, id, title, locations, body, posted, url, payText, workType }, ignore) {
   const w = category(title, body) ? null : byWording(title, body, ignore), cat = w ? (w.points >= 3 || w.points === 2 && RESEARCHY.test(title) ? OTHER_ROLES : null) : category(title, body), location = usLocation(locations);
   if (!cat || !location || !/^https:\/\//.test(url || "")) return null;
   return {
-    id: company + ":" + id, company, title: title.trim(), level: level(title), category: cat, sector: sector(company, body), industry: industries(company, title, body), role: role(title), ...lean(title, body), location, url,
+    id: company + ":" + id, company, title: title.trim(), level: level(title), work: employment(title, body, workType), category: cat, sector: sector(company, body), industry: industries(company, title, body), role: role(title), ...lean(title, body), location, url,
     remote: /remote/i.test(locations.join(" ")), pay: pay(payText || "") || pay(body), years: years(body), exp: experience(body),
     visa: eligibility(body), ...(w ? { uses: w.found } : {}), phd: /\bph\.? ?d\b|doctora/i.test(body),
     posted: posted ? new Date(posted).toISOString().slice(0, 10) : null,
@@ -236,12 +253,12 @@ export const readers = {
     const list = ((await g(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(decodeURIComponent(slug))}?includeCompensation=true`)).jobs || []).filter(j => j.isListed !== false);
     const loc = j => [j.location, j.address?.postalAddress?.addressCountry === "United States" ? "United States" : null, ...(j.secondaryLocations || []).map(l => l.location)].filter(Boolean);
     return { read: list.length, us: list.filter(j => usLocation(loc(j))).length, items: list.filter(j => usLocation(loc(j))).map(j => ({
-      company, id: j.id, title: j.title, locations: loc(j), body: text(j.descriptionPlain || j.descriptionHtml), posted: j.publishedAt, url: j.jobUrl, payText: j.compensation?.compensationTierSummary || "" })) };
+      company, id: j.id, title: j.title, locations: loc(j), body: text(j.descriptionPlain || j.descriptionHtml), posted: j.publishedAt, url: j.jobUrl, workType: j.employmentType, payText: j.compensation?.compensationTierSummary || "" })) };
   },
   lever: async ({ company, slug }, g = get) => {
     const list = await g(`https://api.lever.co/v0/postings/${slug}?mode=json`), loc = j => [...(j.categories?.allLocations?.length ? j.categories.allLocations : [j.categories?.location]), j.country === "US" ? "United States" : null].filter(Boolean);
     return { read: list.length, us: list.filter(j => usLocation(loc(j))).length, items: list.filter(j => usLocation(loc(j))).map(j => ({
-      company, id: j.id, title: j.text, locations: loc(j), body: text([j.descriptionPlain, ...(j.lists || []).map(l => l.text + " " + l.content), j.additionalPlain].join(" ")), posted: j.createdAt, url: j.hostedUrl,
+      company, id: j.id, title: j.text, locations: loc(j), body: text([j.descriptionPlain, ...(j.lists || []).map(l => l.text + " " + l.content), j.additionalPlain].join(" ")), posted: j.createdAt, url: j.hostedUrl, workType: j.categories?.commitment,
       payText: j.salaryRange?.currency === "USD" && /year/.test(j.salaryRange.interval || "") ? `$${j.salaryRange.min} - $${j.salaryRange.max}` : "" })) };
   },
   amazon: async ({ company }, g = get) => {

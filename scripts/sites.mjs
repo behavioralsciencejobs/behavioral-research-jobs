@@ -78,7 +78,7 @@ export function fromPosting(p, url, company) {
   if (p.validThrough && Date.parse(p.validThrough) < Date.now() - 864e5) return null;
   const parts = [["", p.description], ["Responsibilities", p.responsibilities], ["Qualifications", p.qualifications]].filter(x => typeof x[1] === "string" && x[1].trim());
   return { company, post: parts.flatMap(([h, t]) => [...(h ? [["h", h]] : []), ...pieces(t)]), id: String(p.identifier?.value || url.match(/\d{5,}/)?.[0] || url), title: text(p.title || "").replace(/^[\s|]+|[\s|]+$/g, ""), locations: locs, body: text([p.description, p.responsibilities, p.qualifications, p.experienceRequirements?.description || (typeof p.experienceRequirements === "string" ? p.experienceRequirements : "")].filter(x => typeof x === "string").join(" | ")),
-    posted: Date.parse(p.datePosted) || null, url, payText: min >= 30000 && max >= min ? `$${min} - $${max}` : "" };
+    posted: Date.parse(p.datePosted) || null, url, workType: p.employmentType, payText: min >= 30000 && max >= min ? `$${min} - $${max}` : "" };
 }
 
 const xml = (s, tag) => { const m = s.match(new RegExp(`<${tag}>([^]*?)</${tag}>`)); return m ? m[1] : ""; };
@@ -118,7 +118,7 @@ export const siteReaders = {
     const by = new Map();
     for (const q of ["behavioral scientist", "behavioral science", "user researcher", "UX researcher", "consumer insights", "survey research", "decision scientist", "research scientist human behavior"]) for (let p = 1; p <= 3; p++) {
       const d = JSON.parse(await fetchText(`https://himalayas.app/jobs/api/search?q=${encodeURIComponent(q)}&country=US&page=${p}`)); for (const j of d.jobs || []) by.set(j.guid || j.applicationLink, j); await wait(1000); if ((d.jobs || []).length < 20) break; }
-    const day = x => x ? new Date(x < 1e12 ? x * 1000 : x) : null, items = [...by.values()].filter(j => !/^(UX Woman|Lifelancer)$/i.test(j.companyName || "") && !(day(j.expiryDate) < Date.now())).map(j => ({ company: (j.companyName || "").replace(/ - Internal$/, ""), id: String(j.guid || j.applicationLink).split("/").slice(-1)[0] + "-" + (j.companySlug || ""), title: j.title, locations: [(j.locationRestrictions || []).some(x => /united states/i.test(x.name || x)) || !(j.locationRestrictions || []).length ? "United States" : "", "Remote"].filter(Boolean), body: text(j.description), post: pieces(j.description || ""), posted: day(j.pubDate), url: j.guid || j.applicationLink,
+    const day = x => x ? new Date(x < 1e12 ? x * 1000 : x) : null, items = [...by.values()].filter(j => !/^(UX Woman|Lifelancer)$/i.test(j.companyName || "") && !(day(j.expiryDate) < Date.now())).map(j => ({ company: (j.companyName || "").replace(/ - Internal$/, ""), id: String(j.guid || j.applicationLink).split("/").slice(-1)[0] + "-" + (j.companySlug || ""), title: j.title, locations: [(j.locationRestrictions || []).some(x => /united states/i.test(x.name || x)) || !(j.locationRestrictions || []).length ? "United States" : "", "Remote"].filter(Boolean), body: text(j.description), post: pieces(j.description || ""), posted: day(j.pubDate), url: j.guid || j.applicationLink, workType: j.employmentType,
       payText: j.currency === "USD" && /annual|year/i.test(j.salaryPeriod || "annual") && j.maxSalary ? `$${j.minSalary || j.maxSalary} - $${j.maxSalary}` : "" }));
     return { read: items.length, us: null, items };
   }
