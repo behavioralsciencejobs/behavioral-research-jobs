@@ -25,7 +25,7 @@ const TECH_CO = new Set(["airbnb", "airwallex", "affirm", "agentio", "amazon", "
 // [industry, words in the employer's name, phrases that count anywhere, plain words that count only where the employer describes itself]
 const RULES = [
   [A, /\badvertis|\bmarketing\b/, /ad[- ]?tech|advertising (platform|technology|company|agency)|programmatic (ads|advertising|media)|marketing (platform|technology|automation|agency)|media agency|demand[- ]side platform/g, /\badvertis(ing|ers?)\b|\bmarketing (cloud|solutions|services)|\bmarketers\b|loyalty (programs?|marketing)|brand agency/g],
-  [AI, /\bai\b|artificial intelligence/, /foundation models?|frontier (ai|models?)|ai (safety|research (company|lab|organization)|company|lab|infrastructure)|generative ai (company|platform)|artificial general intelligence/g, /\bai\b|artificial intelligence|machine learning (platform|company)|large language models?|\bagi\b/g],
+  [AI, /\bai\b|artificial intelligence/, /foundation models?|frontier (ai|models?)|ai (safety|research (company|lab|organization)|company|lab|infrastructure)|generative ai (company|platform)|artificial general intelligence/g, /artificial intelligence|\bai (research|models?|systems|products|compute|cloud|agents)\b|large language models?|\bagi\b/g],
   [B, /\bsoftware\b|\bcloud\b/, /\b(b2b )?saas\b|enterprise software|software (company|platform)|developer (tools?|platform)|cloud (platform|computing|infrastructure)|data cloud/g, /\bsoftware\b|\bcloud\b|\bworkflows?\b|collaboration (tool|platform)|data platform|analytics platform|\bcrm\b|\bapis?\b|productivity/g],
   [C, /\benergy\b|climate|\bsolar\b|carbon|nuclear|\belectric\b/, /renewable energy|clean energy|climate (tech|solutions)|decarboni[sz]\w*|solar (energy|power|panels)|energy (company|storage|transition|provider)|nuclear (energy|power|reactors?)|(electric|power) grid|carbon (removal|accounting)|electric utility/g, /\benergy\b|electricity|\butilit(y|ies)\b|\bsolar\b|\bclimate\b|natural gas|heating and cooling|\bhvac\b|sustainab\w+ (solutions|energy)|batter(y|ies)/g],
   [P, /\btoys?\b|\bbeauty\b|cosmetic|apparel|\bbrands\b/, /consumer (products|goods) (company|brand|industry)|\bcpg\b|consumer packaged goods|household (products|brands)|beauty (brand|products)|small appliances/g, /consumer (products|goods|brands|health)|personal care|\bbeauty\b|cosmetics|skin ?care|\bapparel\b|\bfootwear\b|\bclothing\b|\bfashion\b|\btoys?\b|appliances|household|\bsnacks?\b|\bbeverages?\b|iconic brands|pet care/g],
@@ -54,26 +54,33 @@ const NOISE = /benefits?\b(?! (of|from|patients|customers|people))|401\s?\(?k|\b
 const TECHY = /\b(platforms?|apps?|software|saas|apis?|online marketplace|website|(technology|tech|internet|ai|software|digital)( \w+)? (company|start-?up|leader|firm|business))\b/;
 const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const sentences = body => body.toLowerCase().split(/(?<=[a-z0-9)”"’][.!?])\s+|\s*\|\s*|\n+/).map(x => x.trim()).filter(x => x.length > 11);
+// Sentences repeated across an employer's postings are usually its description of itself.
+function repeated(bodies) {
+  const n = new Map(); if (bodies.length < 3) return new Set();
+  for (const b of bodies) for (const x of new Set(sentences(b))) n.set(x, (n.get(x) || 0) + 1);
+  return new Set([...n].filter(x => x[1] >= Math.max(2, bodies.length * 0.4)).map(x => x[0]));
+}
 // Sorts a posting into sentences where the employer says what it is, sentences about what it does, and the rest.
-function parts(company, body) {
+function parts(company, body, shared = new Set()) {
   const c = company.toLowerCase().replace(/,? (inc|llc|ltd|corp|corporation|co)\.?$/, "").trim(), short = c.replace(/^the /, "").split(" ").length > 2 ? c.split(" ").slice(0, 2).join(" ") : c;
   const who = `(${esc(c)}|${esc(short)}|we|we['’]re|our (company|firm|organization))`;
-  const is = new RegExp(`(^|[^\\w])${who}(,[^,]{2,60},|\\s\\([^)]{1,40}\\))?( ?(is|are)|(?<=['’]re))( (now|proudly|also|today))? (an? |the |one of |on a mission|building|reinventing|redefining|transforming|creating|changing|making|dedicated|committed|trusted|among |america['’]s|leading)|^about ${esc(c)}|^as (an? |the )(\\w+ ){0,3}(leader|leading|largest|premier)|our mission (is|:)|mission (is )?to\\b`);
+  const is = new RegExp(`(^|[^\\w])${who}(,[^,]{2,60},|\\s\\([^)]{1,40}\\))?( ?(is|are)|(?<=['’]re))( (now|proudly|also|today))? (an? |the |one of |on a mission|building|reinventing|redefining|transforming|creating|changing|making|dedicated|committed|trusted|among |america['’]s|leading)|^about ${esc(c)}|^as (an? |the )(\\w+ ){0,3}(leader|leading|largest|premier)|our mission\\b|\\bmission (is )?to\\b|(^|[^\\w])${esc(c)} (has|helps|makes|builds|operates|provides|offers|delivers|connects|develops|designs|serves|creates|powers|exists|gives|brings|was founded|combines|enables|partners|works|produces|sells|owns)\\b|\\bat ${esc(c)}, (we|our)\\b|^(who|what) we (are|do)\\b`);
   const does = new RegExp(`(^|[^\\w])${esc(c)}['’s]*\\b|\\bour (\\w+ ){0,2}(app|platform|products?|customers|users|members|brands?|stores?|guests|passengers|riders|players|patients|clients|portfolio|marketplace|services|technology)\\b|\\bwe (build|make|help|serve|provide|deliver|design|sell|operate|offer|power|connect|create|develop|believe)\\b|\\bfounded in\\b|\\bmillions of\\b`);
   const out = [[], [], []];
-  for (const raw of body.toLowerCase().split(/(?<=[a-z0-9)”"’][.!?])\s+|\s*\|\s*|\n+/)) { const x = raw.trim(); if (x.length < 12) continue; if (NOISE.test(x) && !is.test(x)) continue; out[is.test(x) ? 0 : does.test(x) ? 1 : 2].push(x.slice(0, 600)); }
+  for (const x of sentences(body)) { const self = is.test(x); if (NOISE.test(x) && !self) continue; out[self || shared.has(x) && does.test(x) ? 0 : does.test(x) || shared.has(x) ? 1 : 2].push(x.slice(0, 600)); }
   return out;
 }
 const kinds = (t, r) => new Set((t.match(r) || []).map(x => x.trim())).size;
 
 // Points for each industry from one posting. Saying "we're a bank" is worth a lot, a passing mention very little.
-function points(company, title, body) {
-  const c = nameKey(company), [is, does, rest] = parts(company, body).map(x => x.join(" . ")), ti = title.toLowerCase(), out = {};
+export function points(company, title, body, shared) {
+  const c = nameKey(company), [is, does, rest] = parts(company, body, shared).map(x => x.join(" . ")), ti = title.toLowerCase(), out = {};
   for (const [tag, name, words, plain] of RULES) {
-    const n = Math.min(kinds(is, plain), 3), self = kinds(is, words) * 5 + (n ? 4 + 2 * n : 0), some = kinds(does, words) * 2.5 + Math.min(kinds(does, plain), 3) * 1, far = Math.min(kinds(rest, words), 3) * 1;
-    out[tag] = Math.min(self, 14) + Math.min(some, 7) + far + (name.test(c) ? 7 : 0) + (kinds(ti, words) ? 1.5 : 0);
+    const n = Math.min(kinds(is, plain), 3), self = kinds(is, words) * 5 + (n ? 4 + 2 * n : 0), some = kinds(does, words) * 2.5 + Math.min(kinds(does, plain), 4) * 1.5, far = Math.min(kinds(rest, words), 3) * 1;
+    out[tag] = Math.min(self, 14) + Math.min(some, 9) + far + (name.test(c) ? 7 : 0) + (kinds(ti, words) ? 1.5 : 0);
   }
-  out[TECH] = (TECHY.test(is) ? 6 : 0) + Math.min(kinds(does, new RegExp(TECHY.source, "g")), 3) * 1.2;
+  out[TECH] = (TECHY.test(is) ? 6 : 0) + Math.min(kinds(does, new RegExp(TECHY.source, "g")), 3) * 2.2;
   return out;
 }
 const ENOUGH = 6;
@@ -84,10 +91,10 @@ function pick(p) {
   return tags;
 }
 // Reads several of one employer's postings together, so one unusual job doesn't decide what the company is.
-export function profile(company, posts) {
-  const l = posts.length > 12 ? posts.filter((x, i) => i % Math.ceil(posts.length / 12) === 0) : posts, sum = {};
-  for (const x of l) for (const [k, v] of Object.entries(points(company, "", x.body || ""))) sum[k] = (sum[k] || 0) + v / l.length;
-  return pick(sum);
+export function profile(company, posts, full) {
+  const l = posts.length > 12 ? posts.filter((x, i) => i % Math.ceil(posts.length / 12) === 0) : posts, sum = {}, shared = repeated(l.map(x => x.body || ""));
+  for (const x of l) for (const [k, v] of Object.entries(points(company, "", x.body || "", shared))) sum[k] = (sum[k] || 0) + v / l.length;
+  if (full) return sum; return pick(sum);
 }
 export const listedTags = company => { const c = nameKey(company), k = KNOWN[c]; return k?.length ? [...k, ...(TECH_CO.has(c) || !NOT_TECH.has(c) && k.some(x => TECH_TAGS.includes(x)) ? [TECH] : [])] : null; };
 
