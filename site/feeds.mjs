@@ -132,9 +132,9 @@ export const repostKey = j => companyKey(j.company) + "|" + titleKey(j.title) + 
 // Combines listings that share a link, or a company and title. Every original link and ID is kept.
 export function dedupe(jobs) {
   const by = new Map(), out = [];
-  const agg = j => /^(workable|himalayas|stapply):/.test(j.source || "") ? 1 : 0; // prefer the employer's own listing
+  const agg = j => /^(workable|himalayas|stapply):/.test(j.source || "") ? 1 : 0; // prefer the employer's own listing. Big employers in Stapply's files reuse one title for several levels, so those only combine if they ask for the same experience.
   for (const j of [...jobs].sort((a, b) => agg(a) - agg(b) || (a.id < b.id ? -1 : 1))) {
-    const keys = ["u" + urlKey(j.url), "t" + companyKey(j.company) + "|" + titleKey(j.title)], o = keys.map(k => by.get(k)).find(Boolean);
+    const keys = ["u" + urlKey(j.url), "t" + companyKey(j.company) + "|" + titleKey(j.title) + (/^stapply:/.test(j.source || "") ? "|" + JSON.stringify(j.exp || []) : "")], o = keys.map(k => by.get(k)).find(Boolean);
     if (!o) { const n = { ...j, ids: [j.id], links: [{ url: j.url, location: j.location }], sources: [j.source] }; out.push(n); keys.forEach(k => by.set(k, n)); continue; }
     keys.forEach(k => by.has(k) || by.set(k, o));
     if (!o.ids.includes(j.id)) o.ids.push(j.id);

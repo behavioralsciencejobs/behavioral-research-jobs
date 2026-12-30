@@ -104,7 +104,7 @@ export const siteReaders = {
     const all = csv(await fetchText(`https://storage.stapply.ai/jobs/v1/${slug}/jobs.csv`)), num = x => Math.round(+x) || 0;
     if (!all.length || !("title" in all[0] && "url" in all[0])) throw Error("The file was empty or has changed");
     const newest = Math.max(...all.map(j => Date.parse(j.fetched_at) || 0)); if (newest && Date.now() - newest > 10 * 864e5) throw Error("The file hasn't been updated for over 10 days");
-    const items = all.map(j => ({ company, id: j.ats_id, title: j.title, locations: [...(j.location || "").split(/\s*[;|]\s*/), /^true$/i.test(j.is_remote) && /US|United States/.test(j.country_iso + j.location) ? "Remote" : ""].filter(Boolean), body: text(j.description), posted: Date.parse(j.posted_at) || null, url: j.url, workType: j.employment_type,
+    const items = all.map(j => ({ company, id: j.ats_id, title: j.title, locations: [...(j.location || "").replace(/, ([A-Z]{2}), (?=\S)/g, ", $1; ").split(/\s*[;|]\s*/), /^true$/i.test(j.is_remote) && /US|United States/.test(j.country_iso + j.location) ? "Remote" : ""].filter(Boolean), body: text(j.description), posted: Date.parse(j.posted_at) || null, url: j.url, workType: j.employment_type,
       payText: j.salary_currency === "USD" && num(j.salary_max) && /^(year)?$/i.test(j.salary_period || "") ? `$${num(j.salary_min) || num(j.salary_max)} - $${num(j.salary_max)}` : "" }));
     return { read: items.length, us: null, items };
   },
