@@ -65,6 +65,6 @@ export function industries(company, title = "", body = "") {
   }
   const top = [...out].sort((a, b) => b[1] - a[1]).slice(0, Math.max(3, known.length + 1)).map(x => x[0]);
   const own = known.length ? known : top; // a bank hiring for AI work is still a bank, so only the employer's own tags count when they're known
-  if (TECH_CO.has(c) || !NOT_TECH.has(c) && own.some(x => TECH_TAGS.includes(x)) || !known.length && /\b(technology|tech|internet|software) (company|start-?up)\b/.test(t)) top.push(TECH);
+  if (TECH_CO.has(c) || !NOT_TECH.has(c) && own.some(x => TECH_TAGS.includes(x)) || !known.length && /\b(is|are|we['’]re) (an?|the) ([\w-]+,? ){0,4}?(technology|tech|internet|software) (company|start-?up)\b/.test(t)) top.push(TECH);
   return top.length ? top : ["Industry not identified"];
 }
