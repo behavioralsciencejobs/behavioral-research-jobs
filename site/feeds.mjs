@@ -1,4 +1,4 @@
-import { industries } from "./industries.mjs";
+import { industries, listedTags, profile } from "./industries.mjs";
 // Reads and sorts public job feeds. Used by the daily check and by the website.
 export const text = (html = "") => {
   const un = s => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").replace(/&[mn]dash;/g, "-").replace(/&amp;/g, "&");
@@ -216,11 +216,11 @@ export function experience(body) {
   return [...by.values()].sort((a, b) => b.n - a.n);
 }
 
-export function shape({ company, id, title, locations, body, posted, url, payText, workType }, ignore) {
+export function shape({ company, id, title, locations, body, posted, url, payText, workType }, ignore, group) {
   const w = category(title, body) ? null : byWording(title, body, ignore), cat = w ? (w.points >= 3 || w.points === 2 && RESEARCHY.test(title) ? OTHER_ROLES : null) : category(title, body), location = usLocation(locations);
   if (!cat || !location || !/^https:\/\//.test(url || "")) return null;
   return {
-    id: company + ":" + id, company, title: title.trim(), level: level(title), work: employment(title, body, workType), category: cat, sector: sector(company, body), industry: industries(company, title, body), role: role(title), ...lean(title, body), location, url,
+    id: company + ":" + id, company, title: title.trim(), level: level(title), work: employment(title, body, workType), category: cat, sector: sector(company, body), industry: industries(company, title, body, group), role: role(title), ...lean(title, body), location, url,
     remote: /remote/i.test(locations.join(" ")), pay: pay(payText || "") || pay(body), years: years(body), exp: experience(body),
     visa: eligibility(body), ...(w ? { uses: w.found } : {}), phd: /\bph\.? ?d\b|doctora/i.test(body),
     posted: posted ? new Date(posted).toISOString().slice(0, 10) : null,
@@ -287,6 +287,8 @@ export async function livePost(j, g = u => get(u, 1)) {
 // Reads one source. Returns how many jobs it lists and the ones that match.
 export async function readBoard(src, use = readers) {
   const r = await use[src.kind](src), source = src.kind + ":" + src.slug, skip = boilerplate(r.items.map(x => x.body));
-  const near = []; const jobs = r.items.map(x => { const j = shape(x, skip); if (!j && x.body) { const w = byWording(x.title, x.body, skip); if (w.points >= 1 && usLocation(x.locations) && !category(x.title, x.body)) near.push(`${x.company} | ${x.title} | ${w.found.join(", ")}`); } return j && x.post?.length ? { ...j, post: x.post } : j; }).filter(Boolean).map(j => ({ ...j, source }));
+  // What an employer does is judged from its postings together, worked out only if one of them matches.
+  const groups = new Map(), about = c => { if (!groups.has(c)) { const l = r.items.filter(x => x.company === c && x.body); groups.set(c, l.length > 1 ? profile(c, l) : null); } return groups.get(c); };
+  const near = []; const jobs = r.items.map(x => { let j = shape(x, skip); if (j && !listedTags(x.company)) j = shape(x, skip, about(x.company)); else if (j && typeof window === "undefined") j.ruled = industries(x.company, x.title, x.body, about(x.company), false); if (!j && x.body) { const w = byWording(x.title, x.body, skip); if (w.points >= 1 && usLocation(x.locations) && !category(x.title, x.body)) near.push(`${x.company} | ${x.title} | ${w.found.join(", ")}`); } return j && x.post?.length ? { ...j, post: x.post } : j; }).filter(Boolean).map(j => ({ ...j, source }));
   return { name: r.name, read: r.read, us: r.us, jobs, near };
 }

@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { readBoard, dedupe, LIVE, readers, repostKey } from "../site/feeds.mjs";
+import { listedTags } from "../site/industries.mjs";
 import { siteReaders, pages } from "./sites.mjs";
 
 const at = p => new URL("../" + p, import.meta.url), json = (p, d) => readFile(at(p), "utf8").then(JSON.parse).catch(() => d);
@@ -29,6 +30,12 @@ await Promise.all(Object.entries(POOL).flatMap(([kind, n]) => {
     }
   });
 }));
+// How well the industry rules do on their own, checked against the employers in the hand-checked list.
+{ const t = new Map(), n = { right: 0, missed: 0, wrong: 0 }, lines = [];
+  for (const j of jobs) { if (!j.ruled) continue; const m = t.get(j.company) || t.set(j.company, new Map()).get(j.company); m.set("#", (m.get("#") || 0) + 1); for (const i of j.ruled) m.set(i, (m.get(i) || 0) + 1); delete j.ruled; }
+  for (const [c, m] of [...t].sort()) { const got = [...m.keys()].filter(i => i !== "#" && i !== "Industry not identified" && m.get(i) >= m.get("#") / 2), want = listedTags(c), miss = want.filter(i => !got.includes(i)), bad = got.filter(i => !want.includes(i)); n.right += want.length - miss.length; n.missed += miss.length; n.wrong += bad.length; if (miss.length || bad.length) lines.push(`${c} | missed: ${miss.join(", ") || "none"} | extra: ${bad.join(", ") || "none"}`); }
+  console.log(`Industry rules without the list, ${t.size} employers:`, JSON.stringify(n) + "\n  " + lines.join("\n  "));
+  const by = new Map(); for (const j of jobs) if (!listedTags(j.company)) by.set(j.company, j.industry.join(", ")); console.log("Industries from rules:\n  " + [...by].sort().map(x => x.join(": ")).join("\n  ")); }
 sources.sort((a, b) => a.company.localeCompare(b.company) || (a.slug < b.slug ? -1 : 1));
 for (const s of sources) if (!s.ok || s.kind === "site") console.log(s.ok ? "ok  " : "FAIL", s.kind, s.slug, s.ok ? `${s.matched} of ${s.read}` : s.error);
 for (const k in POOL) { const l = sources.filter(s => s.kind === k); console.log(k, l.length, "boards,", l.filter(s => !s.ok).length, "failed,", l.reduce((n, s) => n + (s.read || 0), 0), "jobs read,", l.reduce((n, s) => n + s.matched, 0), "matched"); }

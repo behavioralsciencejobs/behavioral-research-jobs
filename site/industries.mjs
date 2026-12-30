@@ -22,49 +22,82 @@ Object.assign(KNOWN, MORE);
 const TECH_TAGS = [AI, B, Y, G, U], NOT_TECH = new Set(["hasbro", "mattel", "fanduel"]);
 const TECH_CO = new Set(["airbnb", "airwallex", "affirm", "agentio", "amazon", "anduril industries", "astranis", "axon", "betterment", "blink health", "calm", "cent capital", "chime", "classdojo", "codepath", "coinbase", "coupang", "doordash", "duolingo", "ebay", "extend", "faire", "fanduel", "fictiv", "formlabs", "grvty", "headway", "hims and hers", "ibotta", "inmarket", "instacart", "irobot", "kikoff", "lyft", "mediaalpha", "mercury", "midi health", "mudflap", "netflix", "northbeam", "octopus energy", "ondo finance", "onxmaps", "openart", "oscar health", "paynearme", "peloton", "phantom", "qualcomm", "robinhood", "roku", "self financial", "sofi", "stackadapt", "strava", "stubhub", "t-mobile", "taskrabbit", "tatari", "thumbtack", "trade desk", "treering", "true anomaly", "tubi", "uber", "uber freight", "vast", "via", "virtahealth", "wealthfront", "zillow group", "ziprecruiter", "zocdoc", "zoox"]);
 
-// [industry, words in the employer's name, phrases in the posting]
+// [industry, words in the employer's name, phrases that count anywhere, plain words that count only where the employer describes itself]
 const RULES = [
-  [A, /\badvertis|marketing/, /ad[- ]tech|adtech|advertising (platform|technology|company)|programmatic|marketing (platform|technology|automation)|media agency|demand[- ]side platform/g],
-  [AI, /\bai\b|artificial intelligence/, /foundation models?|frontier (ai|models?)|ai (safety|research (company|lab)|company|infrastructure|platform|agents?)|generative ai|artificial general intelligence/g],
-  [B, /software|cloud/, /\bsaas\b|enterprise software|software (company|platform)|developer (tools?|platform)|cloud (platform|computing|infrastructure)|data cloud/g],
-  [C, /energy|climate|solar|carbon|nuclear|electric/, /renewable energy|clean energy|climate (change|tech|solutions)|decarboni[sz]|solar (energy|power)|energy (company|storage|transition|efficiency|consumption)|nuclear (energy|power|reactor)|electric grid|power grid|net[- ]zero|carbon (emissions|removal|footprint)|utilities/g],
-  [P, /\btoys?\b|beauty|cosmetic|apparel/, /consumer (products|goods|electronics) (company|brand|industry)|\bcpg\b|consumer packaged goods|household (products|brands)|toys|beauty (brand|products)|small appliances/g],
-  [Y, /security|cyber/, /cyber ?security|threat (detection|intelligence)|information security (company|platform)|security (platform|products)/g],
-  [E, /universit|college|school|academy|learning|education/, /ed[- ]?tech|\bk-12\b|classrooms?|higher education|school districts?|students? (outcomes|success|learning)|educators?|language learning|curriculum/g],
-  [F, /bank|capital|trading|insur|financ|securities|invest|credit|\bpay/, /fintech|financial (services|technology|institutions|products)|\bbanking\b|insurance (company|industry|products?|carriers?)|hedge fund|\blending\b|\bloans?\b|wealth management|underwriting|credit cards?|payments (platform|company|industry)|crypto\w*|blockchain/g],
-  [W, /fitness|wellness|yoga/, /fitness (app|equipment|company)|connected fitness|mindfulness|meditation|wellness (company|brand|app|platform)|workouts?/g],
-  [O, /food|grocer|restaurant|kitchen/, /grocer(y|ies)|meal kits?|restaurants?|food (delivery|industry|and beverage|products)/g],
-  [G, /\bgames?\b|gaming/, /video games?|game (studio|developers?|development|publisher)|gaming (company|industry|platform)|\bgamers\b|players? (experience|behavior|community)/g],
-  [D, /defen[cs]e|federal|department of|county|city of/, /warfighters?|department of defense|\bdod\b|national security|intelligence community|federal (agenc(y|ies)|government|customers)|armed forces|government agencies|public safety/g],
-  [H, /robot|manufactur|semiconductor|devices/, /robotics?|3d print|manufacturing (company|facility|platform)|semiconductors?|hardware (company|products|devices)|consumer electronics|smart home devices|humanoid/g],
-  [M, /health|medic|clinic|hospital|pharma|therap|bio(?!graph)|genom|oncolog|surgical|dental|psychiat|nutrition/, /\bpatients?\b|clinical (trials?|care|outcomes)|clinicians?|healthcare|health care|pharmaceuticals?|biotech\w*|therapeutics?|telehealth|payers?|health plans?/g],
-  [R, /recruit|payroll|staffing|\bhr\b/, /hr (platform|software|tech)|human capital management|payroll|job seekers|hiring platform|talent marketplace|recruiting platform/g],
-  [L, /\blaw\b|legal/, /legal (tech|ai|services|professionals|industry)|law firms?|lawyers/g],
-  [T, /media|studio|music|news|film|entertainment|\btv\b/, /streaming (service|platform|video)|movies|television|\bprime video\b|\bfilms?\b|journalis|newsroom|music (streaming|industry|creation)|entertainment (company|brand|industry)|original content/g],
-  [Q, /real estate|realty|\bhomes?\b|housing|property/, /real estate|proptech|home (services|buyers|ownership|improvement)|property management|mortgages?|short-term rental/g],
-  [S, /retail|\bshop|commerce|marketplace/, /e-?commerce|online (retail|marketplace|shopping)|retail (company|industry|stores)|two-sided marketplace|marketplace (platform|connecting)|merchants|shoppers/g],
-  [U, /social|dating|community/, /social (media platform|network|platform)|dating (app|platform|products)|online communit|community platform|messaging app/g],
-  [X, /space|satellite|aero|aviation|orbit/, /spacecraft|satellites?|space (station|company|industry|exploration)|low earth orbit|aerospace|aircraft|airlines?|drone delivery/g],
-  [K, /sports?|outdoor/, /sports (betting|fans|league|media|company)|sportsbook|athletes|outdoor (recreation|enthusiasts|adventure)|hunters|hiking/g],
-  [V, /freight|logistics|mobility|motors|transport/, /ride[- ]?shar|autonomous (vehicles?|driving)|self-driving|robotaxi|freight|last[- ]mile|logistics (company|platform|industry|network)|delivery (platform|network|drivers)|supply chain|trucking|fulfillment (centers?|network)/g],
-  [Z, /travel|hotel|tour|tickets?|hospitality|air(lines|ways)/, /travel (company|platform|industry|and)|\btravelers\b|hotels?|hospitality|live events|ticketing|vacation/g]
+  [A, /\badvertis|\bmarketing\b/, /ad[- ]?tech|advertising (platform|technology|company|agency)|programmatic (ads|advertising|media)|marketing (platform|technology|automation|agency)|media agency|demand[- ]side platform/g, /\badvertis(ing|ers?)\b|\bmarketing (cloud|solutions|services)|\bmarketers\b|loyalty (programs?|marketing)|brand agency/g],
+  [AI, /\bai\b|artificial intelligence/, /foundation models?|frontier (ai|models?)|ai (safety|research (company|lab|organization)|company|lab|infrastructure)|generative ai (company|platform)|artificial general intelligence/g, /\bai\b|artificial intelligence|machine learning (platform|company)|large language models?|\bagi\b/g],
+  [B, /\bsoftware\b|\bcloud\b/, /\b(b2b )?saas\b|enterprise software|software (company|platform)|developer (tools?|platform)|cloud (platform|computing|infrastructure)|data cloud/g, /\bsoftware\b|\bcloud\b|\bworkflows?\b|collaboration (tool|platform)|data platform|analytics platform|\bcrm\b|\bapis?\b|productivity/g],
+  [C, /\benergy\b|climate|\bsolar\b|carbon|nuclear|\belectric\b/, /renewable energy|clean energy|climate (tech|solutions)|decarboni[sz]\w*|solar (energy|power|panels)|energy (company|storage|transition|provider)|nuclear (energy|power|reactors?)|(electric|power) grid|carbon (removal|accounting)|electric utility/g, /\benergy\b|electricity|\butilit(y|ies)\b|\bsolar\b|\bclimate\b|natural gas|heating and cooling|\bhvac\b|sustainab\w+ (solutions|energy)|batter(y|ies)/g],
+  [P, /\btoys?\b|\bbeauty\b|cosmetic|apparel|\bbrands\b/, /consumer (products|goods) (company|brand|industry)|\bcpg\b|consumer packaged goods|household (products|brands)|beauty (brand|products)|small appliances/g, /consumer (products|goods|brands|health)|personal care|\bbeauty\b|cosmetics|skin ?care|\bapparel\b|\bfootwear\b|\bclothing\b|\bfashion\b|\btoys?\b|appliances|household|\bsnacks?\b|\bbeverages?\b|iconic brands|pet care/g],
+  [Y, /\bsecurity\b|\bcyber/, /cyber ?security|threat (detection|intelligence)|information security (company|platform)|identity verification|fraud prevention (platform|company)/g, /security (platform|company|products|solutions)|digital identity|\bhackers?\b|\bransomware\b/g],
+  [E, /universit|\bcollege\b|\bschools?\b|academy|\beducation|(?<!machine )(?<!deep )\blearning$|\breading\b/, /ed[- ]?tech\b|\bk-?12\b|school districts?|students? (outcomes|success|learning)|language learning|higher education (company|platform)/g, /\bstudents?\b|\bteachers?\b|\beducation(al)?\b|\bschools?\b|\blearners\b|\bclassrooms?\b|\btutor\w*|\bcurriculum\b|yearbooks?/g],
+  [F, /\bbank|\bcapital\b|\btrading\b|insur|\bfinanc|securities|\binvest|\bcredit\b|\blending|\bpay(?!roll)|\bwealth/, /fintech|financial (services|technology) (company|firm|provider|platform|industry)|insurance (company|carrier|provider)|hedge fund|\blending (platform|company)|wealth management|payments (platform|company|infrastructure)|crypto(currency)? (exchange|platform|company)|neobank/g, /\bbank(s|ing)?\b|financial (services|technology|products|institution|future|health|system|advis\w+|planning)|\binsur(ance|er|ers)\b|\bpayments?\b|\bloans?\b|\blend(er|ers|ing)\b|\bcredit\b|\binvest(ing|ors|ments?)\b|\bmortgages?\b|crypto\w*|blockchain|private equity|\bmoney\b|asset manage\w+/g],
+  [W, /fitness|wellness|\byoga\b/, /fitness (app|equipment|company)|connected fitness|(meditation|mindfulness|wellness) (app|company|brand|platform)/g, /\bfitness\b|\bworkouts?\b|\bmeditation\b|mindfulness|\bsleep\b|\bwellness\b/g],
+  [O, /\bfoods?\b|grocer|restaurant|kitchen|\bmills\b/, /grocery (delivery|stores?|retailer|chain)|meal kits?|restaurant (company|chain|brands?|industry)|food (delivery|industry|and beverage|company)/g, /\bgrocer(y|ies|s)\b|\brestaurants?\b|\bfoods?\b|\bmeals?\b|\bbeverages?\b|\bcoffee\b|\bsnacks?\b|\bcereals?\b|\bchocolate\b|\bbeer\b|\bpizza\b|\bsandwich\w*/g],
+  [G, /\bgames?\b|gaming/, /video games?|game (studio|developers?|publisher)|gaming (company|industry|platform)|\bgamers\b/g, /\bgames?\b|\bgaming\b|\bplayers\b|esports/g],
+  [D, /defen[cs]e|\bfederal\b|department of|\bcounty\b|city of/, /warfighters?|department of defense|\bdod\b|national security|intelligence community|federal (agenc(y|ies)|government) (clients?|customers?|contract\w*)|armed forces|\bgovcon\b/g, /\bdefen[cs]e\b|\bmilitary\b|federal (agenc(y|ies)|government)|government (agenc(y|ies)|clients|contractor|services)|public safety|\bsoldiers?\b|law enforcement/g],
+  [H, /robot|manufactur|semiconductor|\bdevices\b|\bmotors?\b|\bindustries\b|\binstruments?\b/, /robotics (company|platform)|3d print\w*|manufacturing (company|platform)|semiconductor (company|industry)|hardware (company|products)|consumer electronics|smart home devices|humanoid/g, /\bmanufactur(er|ers|ing|es)\b|\brobot(s|ics)?\b|semiconductors?|\bhardware\b|\belectronics\b|\bequipment\b|\bmachinery\b|\binstruments\b|\bchemicals?\b|\bcoatings?\b|building products|\bchips\b/g],
+  [M, /health|\bmedic|clinic|hospital|pharma|\btherap|\bbio(?!graph)|genom|oncolog|surgical|\bdental\b|psychiat|nutrition/, /patient (care|outcomes|experience|engagement|access)|clinical trials?|(healthcare|health care) (company|provider|organization|technology|system|platform)|pharmaceutical (company|industry)|biotech\w* company|biopharma\w*|telehealth|digital health|medical devices?|health plans? (and|members|clients)|electronic health record/g, /\bhealth ?care\b|\bpatients?\b|\bclinic(s|al|ians?)\b|\bpharma(cy|cies|ceuticals?)?\b|\bbiotech\w*|\btherap(y|ies|ists?|eutics?)\b|\bmedic(al|ines?|ations?)\b|\bdoctors?\b|\bphysicians?\b|\bhospitals?\b|\bdiseases?\b|\bdiagnostics?\b|mental health|life sciences/g],
+  [R, /recruit|payroll|staffing|\bhr\b|\btalent\b/, /(hr|people) (platform|software|tech)|human capital management|hiring platform|talent marketplace|recruiting platform|staffing (agency|firm|company)|payroll (platform|provider|software)/g, /\bpayroll\b|\bstaffing\b|\brecruit(ers|ing|ment)\b|job ?seekers|\bfreelancers?\b|\bhiring (marketplace|solutions|process)|\bhr\b|employers and/g],
+  [L, /\blaw\b|\blegal\b/, /legal (tech|ai|services|industry|professionals)|law firms (and|worldwide|around)/g, /\blaw(yers| firms?)\b|\blegal\b|\blitigation\b|\battorneys?\b/g],
+  [T, /\bmedia\b|\bstudios?\b|\bmusic\b|\bnews\b|\bfilms?\b|entertainment|\btv\b|\bpictures\b/, /streaming (service|platform|entertainment)|music (streaming|industry|creation)|entertainment (company|brand|industry|studio)|(news|media) (organization|company|publisher)|newsroom|original (series|content|programming)/g, /\bstreaming\b|\btelevision\b|\btv (shows?|series|brands?)\b|\bmovies?\b|\bfilms?\b|\bmusic\b|\bjournalis\w+|\bentertainment\b|\bpublish(er|ing)\b|\bvideos?\b|\bcreators\b|\bpodcasts?\b|\bmagazines?\b/g],
+  [Q, /real estate|\brealty\b|\bhomes?\b|\bhousing\b|\bproperty\b/, /real estate (company|platform|marketplace|industry|technology)|proptech|home (services|improvement) (company|marketplace|platform|products)|property management (company|software|platform)/g, /real estate|\bhomes? (buy\w+|sell\w+|owners?|improvement|services|furnish\w+|building)|\bhomeowners?\b|\brent(ers|als?)\b|\bfurniture\b|\bhousing\b|property manage\w+/g],
+  [S, /\bretail\b|\bshop|commerce|marketplace|\bstores?\b/, /e-?commerce (platform|company|marketplace)|online (retailer|marketplace)|(retail|department) (company|stores?)|off-price|two-sided marketplace/g, /\bretail(er|ers|ing)?\b|\bmarketplace\b|e-?commerce|\bshop(ping|pers)\b|\bstores\b|\bmerchants\b|\bbuyers and sellers\b/g],
+  [U, /\bsocial\b|\bdating\b/, /social (media platform|network|networking)|dating (apps?|platform|products)|online communit(y|ies) platform|messaging app/g, /social (media|network\w*|platform|app)|\bdating\b|online communit\w+|connect(s|ing)? (people|neighbors|friends|communities)|\bneighbors\b|\bmessaging\b/g],
+  [X, /\bspace\b|satellite|\baero|\baviation|\borbit|\bairlines?\b|\bairways\b/, /spacecraft|space (station|company|industry|exploration)|low earth orbit|aerospace (company|industry)|satellite (company|internet|manufactur\w+)/g, /\bspace(craft| station| exploration)?\b(?= (company|station|industry|exploration|technology|and defense|systems))|\bsatellites?\b|\baerospace\b|\baircraft\b|\bairlines?\b|\baviation\b|\brockets?\b/g],
+  [K, /\bsports?\b|\boutdoors?\b|\bathletic/, /sports (betting|media|league|company|brand|tech\w*)|sportsbook|outdoor (recreation|gear|apparel|brand)|athletic (apparel|footwear|wear)/g, /\bsports?\b|\bathletes?\b|\bathletic\b|\boutdoors?\b(?! advertis)|\bhunters\b|\bhik(ers|ing)\b|\brunners\b/g],
+  [V, /freight|logistics|\bmobility\b|\bmotors\b|transport|\btransit\b|\bdelivery\b|\btrucks?\b|\bexpress\b/, /ride[- ]?(shar|hail)\w*|autonomous (vehicles?|driving) (company|technology)?|self-driving|robotaxis?|freight|last[- ]mile|logistics (company|platform|provider|network)|delivery (platform|service)|public transit|automaker/g, /\btransport(ation)?\b|\blogistics\b|\brides?\b|\bdrivers\b|\bvehicles?\b|\bautomotive\b|\bcars?\b|\btrucks?\b|\btrucking\b|\bshipping\b|\bdeliver(y|ies)\b(?! (of|model|team))|\btransit\b|\bfleets?\b/g],
+  [Z, /\btravel|\bhotels?\b|\btours?\b|\btickets?\b|hospitality|\bair(lines|ways)\b|\bresorts?\b|\bcruise/, /travel (company|platform|industry|marketplace)|hotel (company|brands?|chain|group)|hospitality (company|industry|group)|ticketing (platform|company|marketplace)|vacation rentals?|cruise line|online travel/g, /\btravel(ers?|ing|lers?)?\b|\bhotels?\b|\bhospitality\b|\bairlines?\b|\bvacations?\b|\bcruises?\b|live events?|\btickets\b|\bguests\b/g]
 ];
+// Sentences that say nothing about the business: benefits, legal notices, what the candidate should have, and lists of clients' industries.
+const NOISE = /benefits?\b(?! (of|from|patients|customers|people))|401\s?\(?k|\bpto\b|paid (time|parental|leave|holiday)|parental leave|(medical|dental|vision|health|life|disability)[, ]+(and )?(dental|vision|medical|life|insurance|coverage|plans?)|health (care )?(coverage|insurance|savings)|\bhsa\b|\bfsa\b|\bperks?\b|stipend|reimburse|commuter|tuition|wellness (days?|program|stipend|budget|reimburse\w*)|gym |catered|employee assistance|equal (employment )?opportunit|accommodation|protected (veteran|class|by)|regardless of|without regard|discriminat|disabilit|veterans?\b|background checks?|e-verify|criminal|privacy (policy|notice)|recruit(ment|ing) (fraud|scam|agenc)|salary range|base (pay|salary)|compensation|years?['’]? (of )?(\w+ ){0,3}experience|\bexperience (in|with|working)\b|\b(background|expertise|familiarity|proficien\w+|knowledge|degree|bachelor|master['’]?s|ph\.? ?d)\b|(industries|sectors|verticals|clients|customers|companies) (such as|like|including|across|ranging|in|from)\b|across industries|preferred|nice to have|backed by|investors include|funding/;
+const TECHY = /\b(platforms?|apps?|software|saas|apis?|online marketplace|website|(technology|tech|internet|ai|software|digital)( \w+)? (company|start-?up|leader|firm|business))\b/;
+const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Sorts a posting into sentences where the employer says what it is, sentences about what it does, and the rest.
+function parts(company, body) {
+  const c = company.toLowerCase().replace(/,? (inc|llc|ltd|corp|corporation|co)\.?$/, "").trim(), short = c.replace(/^the /, "").split(" ").length > 2 ? c.split(" ").slice(0, 2).join(" ") : c;
+  const who = `(${esc(c)}|${esc(short)}|we|we['’]re|our (company|firm|organization))`;
+  const is = new RegExp(`(^|[^\\w])${who}(,[^,]{2,60},|\\s\\([^)]{1,40}\\))?( ?(is|are)|(?<=['’]re))( (now|proudly|also|today))? (an? |the |one of |on a mission|building|reinventing|redefining|transforming|creating|changing|making|dedicated|committed|trusted|among |america['’]s|leading)|^about ${esc(c)}|^as (an? |the )(\\w+ ){0,3}(leader|leading|largest|premier)|our mission (is|:)|mission (is )?to\\b`);
+  const does = new RegExp(`(^|[^\\w])${esc(c)}['’s]*\\b|\\bour (\\w+ ){0,2}(app|platform|products?|customers|users|members|brands?|stores?|guests|passengers|riders|players|patients|clients|portfolio|marketplace|services|technology)\\b|\\bwe (build|make|help|serve|provide|deliver|design|sell|operate|offer|power|connect|create|develop|believe)\\b|\\bfounded in\\b|\\bmillions of\\b`);
+  const out = [[], [], []];
+  for (const raw of body.toLowerCase().split(/(?<=[a-z0-9)”"’][.!?])\s+|\s*\|\s*|\n+/)) { const x = raw.trim(); if (x.length < 12) continue; if (NOISE.test(x) && !is.test(x)) continue; out[is.test(x) ? 0 : does.test(x) ? 1 : 2].push(x.slice(0, 600)); }
+  return out;
+}
+const kinds = (t, r) => new Set((t.match(r) || []).map(x => x.trim())).size;
+
+// Points for each industry from one posting. Saying "we're a bank" is worth a lot, a passing mention very little.
+function points(company, title, body) {
+  const c = nameKey(company), [is, does, rest] = parts(company, body).map(x => x.join(" . ")), ti = title.toLowerCase(), out = {};
+  for (const [tag, name, words, plain] of RULES) {
+    const n = Math.min(kinds(is, plain), 3), self = kinds(is, words) * 5 + (n ? 4 + 2 * n : 0), some = kinds(does, words) * 2.5 + Math.min(kinds(does, plain), 3) * 1, far = Math.min(kinds(rest, words), 3) * 1;
+    out[tag] = Math.min(self, 14) + Math.min(some, 7) + far + (name.test(c) ? 7 : 0) + (kinds(ti, words) ? 1.5 : 0);
+  }
+  out[TECH] = (TECHY.test(is) ? 6 : 0) + Math.min(kinds(does, new RegExp(TECHY.source, "g")), 3) * 1.2;
+  return out;
+}
+const ENOUGH = 6;
+function pick(p) {
+  const l = Object.entries(p).filter(x => x[0] !== TECH).sort((a, b) => b[1] - a[1]), top = l[0]?.[1] || 0;
+  const tags = l.filter(x => x[1] >= ENOUGH && x[1] >= top * 0.45).slice(0, 3).map(x => x[0]);
+  if (p[TECH] >= ENOUGH || tags.some(x => TECH_TAGS.includes(x))) tags.push(TECH);
+  return tags;
+}
+// Reads several of one employer's postings together, so one unusual job doesn't decide what the company is.
+export function profile(company, posts) {
+  const l = posts.length > 12 ? posts.filter((x, i) => i % Math.ceil(posts.length / 12) === 0) : posts, sum = {};
+  for (const x of l) for (const [k, v] of Object.entries(points(company, "", x.body || ""))) sum[k] = (sum[k] || 0) + v / l.length;
+  return pick(sum);
+}
+export const listedTags = company => { const c = nameKey(company), k = KNOWN[c]; return k?.length ? [...k, ...(TECH_CO.has(c) || !NOT_TECH.has(c) && k.some(x => TECH_TAGS.includes(x)) ? [TECH] : [])] : null; };
+
 // Divisions of very large employers, read from the job title.
 const DIVISIONS = { "amazon": [[A, /\bads?\b|advertis|sponsored/], [B, /\baws\b|cloud/], [T, /prime video|theatrical|film|twitch|music/], [H, /devices|alexa|fauna|robotics/], [X, /\bleo\b|kuiper|prime air/], [V, /supply chain|delivery|\baft\b|scot|fulfillment|inbound/], [O, /grocery|fresh|whole foods/]] };
 const nameKey = c => c.toLowerCase().replace(/[.,'’]/g, "").replace(/^the /, "").replace(/ (inc|llc|ltd|corp|corporation|co)$/, "").trim();
 
-export function industries(company, title = "", body = "") {
-  const c = nameKey(company), t = (title + ". " + body).toLowerCase(), known = KNOWN[c] || [], out = new Map(known.map(k => [k, 99]));
-  for (const [tag, r] of DIVISIONS[c] || []) if (r.test(title.toLowerCase())) out.set(tag, 98);
-  for (const [tag, name, words] of RULES) {
-    if (out.has(tag)) continue;
-    const hits = t.match(words) || [], kinds = new Set(hits).size;
-    // Different phrases count for more than one phrase repeated.
-    const score = kinds * 2 + Math.min(hits.length - kinds, 3) + (name.test(c) ? 6 : 0) + (words.test(title.toLowerCase()) ? 3 : 0); words.lastIndex = 0;
-    if (score >= (known.length ? 9 : 6)) out.set(tag, score);
-  }
-  const top = [...out].sort((a, b) => b[1] - a[1]).slice(0, Math.max(3, known.length + 1)).map(x => x[0]);
-  const own = known.length ? known : top; // a bank hiring for AI work is still a bank, so only the employer's own tags count when they're known
-  if (TECH_CO.has(c) || !NOT_TECH.has(c) && own.some(x => TECH_TAGS.includes(x)) || !known.length && /\b(is|are|we['’]re) (an?|the) ([\w-]+,? ){0,4}?(technology|tech|internet|software) (company|start-?up)\b/.test(t)) top.push(TECH);
-  return top.length ? top : ["Industry not identified"];
+// The hand-checked list wins. Otherwise the employer's postings together decide, or this one posting if that's all there is.
+export function industries(company, title = "", body = "", group = null, useList = true) {
+  const c = nameKey(company), known = useList && c in KNOWN, base = known ? listedTags(company) || (TECH_CO.has(c) ? [TECH] : []) : group?.length ? group : pick(points(company, title, body)), out = new Set(base);
+  if (useList) for (const [tag, r] of DIVISIONS[c] || []) if (r.test(title.toLowerCase())) out.add(tag);
+  return out.size ? [...out] : ["Industry not identified"];
 }
