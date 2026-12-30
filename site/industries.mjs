@@ -83,8 +83,8 @@ export function points(company, title, body, shared) {
     out[tag] = Math.min(self, 14) + Math.min(both, 9) + Math.min(some, 7) + Math.min(Math.max(said - 2, 0), 6) * 0.5 + far + (name.test(c) ? 7 : 0) + (kinds(ti, words) ? 1.5 : 0);
   }
   // Consulting firms and agencies describe their clients' industries, so they need more evidence.
-  if (/\bconsult(ing|ancy)\b|\bagency\b/.test(is)) for (const k in out) if (!RULES.find(r => r[0] === k)[1].test(c)) out[k] *= 0.6;
-  out[TECH] = (TECHY.test(is) ? 6 : 0) + Math.min(kinds(often + " . " + does, new RegExp(TECHY.source, "g")), 3) * 2.2;
+  if (/\bconsult(ing|ancy)\b|\bagency\b/.test(is)) for (const k in out) if (!RULES.find(r => r[0] === k)[1].test(c)) out[k] = out[k] >= 9 ? out[k] * 0.7 : Math.min(out[k], 3);
+  out[TECH] = /therapeutics|medicines|pharma/.test(c) ? 0 : (TECHY.test(is) ? 6 : 0) + Math.min(kinds(often + " . " + does, new RegExp(TECHY.source, "g")), 3) * 2.2;
   return out;
 }
 const ENOUGH = 6;
