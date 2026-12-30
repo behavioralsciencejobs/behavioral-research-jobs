@@ -82,6 +82,8 @@ export function points(company, title, body, shared) {
     const n = Math.min(kinds(is, plain), 3), self = kinds(is, words) * 5 + (n ? 4 + 2 * n : 0), both = kinds(often, words) * 3.5 + Math.min(kinds(often, plain), 4) * 2.5, some = kinds(does, words) * 2.5 + Math.min(kinds(does, plain), 4) * 1.5, said = [is, often, does, rest].reduce((a, t) => a + (t.match(plain) || []).length, 0), far = Math.min(kinds(rest, words), 3) * 1;
     out[tag] = Math.min(self, 14) + Math.min(both, 9) + Math.min(some, 7) + Math.min(Math.max(said - 2, 0), 6) * 0.5 + far + (name.test(c) ? 7 : 0) + (kinds(ti, words) ? 1.5 : 0);
   }
+  // Consulting firms and agencies describe their clients' industries, so they need more evidence.
+  if (/\bconsult(ing|ancy)\b|\bagency\b/.test(is)) for (const k in out) if (!RULES.find(r => r[0] === k)[1].test(c)) out[k] *= 0.6;
   out[TECH] = (TECHY.test(is) ? 6 : 0) + Math.min(kinds(often + " . " + does, new RegExp(TECHY.source, "g")), 3) * 2.2;
   return out;
 }
@@ -89,7 +91,8 @@ const ENOUGH = 6;
 function pick(p) {
   const l = Object.entries(p).filter(x => x[0] !== TECH).sort((a, b) => b[1] - a[1]), top = l[0]?.[1] || 0;
   const tags = l.filter(x => x[1] >= ENOUGH && x[1] >= top * 0.5).slice(0, 3).map(x => x[0]);
-  if (p[TECH] >= ENOUGH || tags.some(x => TECH_TAGS.includes(x))) tags.push(TECH);
+  if (!tags.length && top >= 3.3 && top >= 1.5 * (l[1]?.[1] || 0)) tags.push(l[0][0]); // a modest score is enough when nothing else comes close
+  if (p[TECH] >= (tags.length ? 2.5 : ENOUGH) || tags.some(x => TECH_TAGS.includes(x))) tags.push(TECH);
   return tags;
 }
 // Reads several of one employer's postings together, so one unusual job doesn't decide what the company is.
