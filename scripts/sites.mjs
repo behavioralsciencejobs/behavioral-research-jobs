@@ -85,7 +85,29 @@ const xml = (s, tag) => { const m = s.match(new RegExp(`<${tag}>([^]*?)</${tag}>
 const PAGE_DAYS = 7, PER_SITE = 120; // how long a page is trusted, and how many new pages to open per site per run
 export const pages = { cache: {} }; // url -> { at, item }
 
+// Splits a CSV file into rows of { column: value }. Quoted values may hold commas, quotes and line breaks.
+export function csv(t) {
+  const rows = []; let row = [], v = "", q = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c !== '"') v += c; else if (t[i + 1] === '"') { v += c; i++; } else q = false; }
+    else if (c === '"') q = true; else if (c === ",") { row.push(v); v = ""; }
+    else if (c === "\n") { row.push(v.replace(/\r$/, "")); rows.push(row); row = []; v = ""; } else v += c; }
+  if (v || row.length) { row.push(v); rows.push(row); }
+  const head = (rows.shift() || []).map(h => h.replace(/^\ufeff/, ""));
+  return rows.filter(r => r.length === head.length).map(r => Object.fromEntries(head.map((h, i) => [h, r[i]])));
+}
+
 export const siteReaders = {
+  // Stapply's open jobs dataset, one file per employer: https://www.stapply.ai/terms
+  // Its fields are CC0 but the text of the postings isn't, so the text is used for sorting and never kept for reading here.
+  stapply: async ({ company, slug }) => {
+    const all = csv(await fetchText(`https://storage.stapply.ai/jobs/v1/${slug}/jobs.csv`)), num = x => Math.round(+x) || 0;
+    if (!all.length || !("title" in all[0] && "url" in all[0])) throw Error("The file was empty or has changed");
+    const newest = Math.max(...all.map(j => Date.parse(j.fetched_at) || 0)); if (newest && Date.now() - newest > 10 * 864e5) throw Error("The file hasn't been updated for over 10 days");
+    const items = all.map(j => ({ company, id: j.ats_id, title: j.title, locations: [...(j.location || "").split(/\s*[;|]\s*/), /^true$/i.test(j.is_remote) && /US|United States/.test(j.country_iso + j.location) ? "Remote" : ""].filter(Boolean), body: text(j.description), posted: Date.parse(j.posted_at) || null, url: j.url, workType: j.employment_type,
+      payText: j.salary_currency === "USD" && num(j.salary_max) && /^(year)?$/i.test(j.salary_period || "") ? `$${num(j.salary_min) || num(j.salary_max)} - $${num(j.salary_max)}` : "" }));
+    return { read: items.length, us: null, items };
+  },
   // Google publishes one feed with every opening.
   google: async ({ company }) => {
     const t = await fetchText("https://www.google.com/about/careers/applications/jobs/feed.xml"), items = [], all = t.split("<job>").slice(1);

@@ -132,7 +132,7 @@ export const repostKey = j => companyKey(j.company) + "|" + titleKey(j.title) + 
 // Combines listings that share a link, or a company and title. Every original link and ID is kept.
 export function dedupe(jobs) {
   const by = new Map(), out = [];
-  const agg = j => /^(workable|himalayas):/.test(j.source || "") ? 1 : 0; // prefer the employer's own listing
+  const agg = j => /^(workable|himalayas|stapply):/.test(j.source || "") ? 1 : 0; // prefer the employer's own listing
   for (const j of [...jobs].sort((a, b) => agg(a) - agg(b) || (a.id < b.id ? -1 : 1))) {
     const keys = ["u" + urlKey(j.url), "t" + companyKey(j.company) + "|" + titleKey(j.title)], o = keys.map(k => by.get(k)).find(Boolean);
     if (!o) { const n = { ...j, ids: [j.id], links: [{ url: j.url, location: j.location }], sources: [j.source] }; out.push(n); keys.forEach(k => by.set(k, n)); continue; }

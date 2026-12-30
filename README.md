@@ -3,6 +3,7 @@
 A free board of US jobs in behavioral science, user research, survey and social research, consumer insights and experimentation. Listings come straight from employers' public job feeds and refresh daily.
 
 - `scripts/sites.mjs`: reads career sites through their sitemaps, following each site's robots.txt
+- Meta listings come from [Stapply's open dataset](https://data.stapply.ai) (CC0, except the text of postings, which isn't republished here)
 - `scripts/find-sites.mjs` and `data/brands.txt`: looks for more career sites each month
 - `data/ledger.json`: past openings, used to spot reposts
 - `sources.json`: the job boards it reads, as provider, board ID and name
