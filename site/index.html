@@ -184,13 +184,13 @@ function tabsUI(A=all()){const n=daily.length+mine.length,due=dues();$("tabs").r
 const appliedOrder=(a,b)=>{const x=st(a),y=st(b),r=z=>isDue(z)?0:done(z)?2:1;return r(x)-r(y)||(x.track?.next||"9").localeCompare(y.track?.next||"9")||(y.track?.on||"").localeCompare(x.track?.on||"")};
 // ---- Order of the filter view. Jobs missing the detail being sorted on go last; ties go to the newest. ----
 const newest=(a,b)=>(b.posted||"").localeCompare(a.posted||""),gap=(x,y,f)=>x==null||y==null?(x==null)-(y==null):f(x,y);
-const ORDERS={usual:["Newest, experimentation last",(a,b)=>(a.category==="Experimentation")-(b.category==="Experimentation"),"newest first, with experimentation roles last"],newest:["Newest",()=>0,"newest first"],
+const ORDERS={newest:["Newest",()=>0,"newest first"],
  pay:["Highest pay",(a,b)=>gap(a.pay?.[1],b.pay?.[1],(x,y)=>y-x),"by top of pay range, highest first, with unlisted pay last"],
  years:["Least experience asked",(a,b)=>gap(a.years?.[0],b.years?.[0],(x,y)=>x-y),"by years of experience, fewest first, with jobs that don't state years last"],
  company:["Company, A to Z",(a,b)=>a.company.localeCompare(b.company,"en",{sensitivity:"base"}),"by company, A to Z"]};
 for(const k in ORDERS){const o=el("option",ORDERS[k][0]);o.value=k;$("order").append(o)}
-let sortBy=load("sortBy","usual");if(!Object.hasOwn(ORDERS,sortBy))sortBy="usual";$("order").value=sortBy;$("order").onchange=e=>{sortBy=e.target.value;save("sortBy",sortBy);cap=40;draw()};
-function draw(){const A=all(),L=A.filter((T[tab]||T.open)[1]).sort((a,b)=>(byMatch()&&model?.actions?(order.get(a.id)?.i??1e9)-(order.get(b.id)?.i??1e9):ORDERS[byMatch()?"usual":sortBy][1](a,b))||newest(a,b)),src=tab==="sources";if(tab==="applied")L.sort(appliedOrder);
+let sortBy=load("sortBy","newest");if(!Object.hasOwn(ORDERS,sortBy))sortBy="newest";$("order").value=sortBy;$("order").onchange=e=>{sortBy=e.target.value;save("sortBy",sortBy);cap=40;draw()};
+function draw(){const A=all(),L=A.filter((T[tab]||T.open)[1]).sort((a,b)=>(byMatch()&&model?.actions?(order.get(a.id)?.i??1e9)-(order.get(b.id)?.i??1e9):ORDERS[byMatch()?"newest":sortBy][1](a,b))||newest(a,b)),src=tab==="sources";if(tab==="applied")L.sort(appliedOrder);
  tabsUI(A);if(!byMatch())searches();$("sortbar").hidden=$("learned").hidden=src||!byMatch();tools();$("orderbar").hidden=src||byMatch()||tab==="applied"||!L.length;
  $("srcs").hidden=!src;$("list").hidden=$("count").hidden=src;if(src){$("more").hidden=true;return rows()}
  $("count").textContent=L.length?`${L.length} ${L.length===1?"job":"jobs"}${tab==="applied"?", follow-ups due first":byMatch()?", "+(model?.actions?"best match first":"newest first until you've opened, saved or hidden some"):", "+ORDERS[sortBy][2]}.`+(combined&&tab==="open"?` ${combined} duplicate ${combined===1?"listing":"listings"} combined.`:""):!loaded?"Loading jobs…":jobs.length?(tab==="open"?(byMatch()?"No jobs left out by your filters.":"No jobs match these filters. Try loosening one, or switch to Best matches."):tab==="new"?"Nothing new since your last visit.":"Nothing here yet."):"No jobs from the sources you have turned on.";
